@@ -23,38 +23,32 @@ from main import (
 
 
 def _front_and_homeland(ground: BattleGround) -> None:
-    """第四回合自动抽取，并让卡组中奇数费用德国牌 -1 费。"""
-    if ground.turn_count != 4:
+    """第四回合开始：若还在卡组，抽取；然后让卡组奇数费德国牌 -1K。"""
+    player = ground.turn_owner
+    if ground.turns_taken[player] != 4:
         return
-    for player in (Player.A, Player.B):
-        deck = ground.decks[player]
-        target = next(
-            (c for c in deck.cards if c.card_id == "kards:card_front_and_homeland"),
-            None,
-        )
-        if target is None:
-            continue
-        ground.move_to_hand(target, player)
-        for holder in (ground.decks[player].cards, ground.hands[player].cards):
-            for card in holder:
-                if (
-                    card.country is Country.GERMANY
-                    and card.cost % 2 == 1
-                    and card is not target
-                ):
-                    card.apply_permanent(cost=-1)
+    deck = ground.decks[player]
+    target = next(
+        (c for c in deck.cards if c.card_id == "kards:card_front_and_homeland"),
+        None,
+    )
+    if target is None:
+        return
+    ground.move_to_hand(target, player)
+    for card in list(ground.decks[player].cards):
+        if card.country is Country.GERMANY and card.cost % 2 == 1:
+            card.apply_permanent(cost=-1)
 
 
 TURN_START_HOOKS.append(_front_and_homeland)
 
 
 def action(card: Card, event: Event, ground: BattleGround) -> None:
-    """如果被手动打出，则只触发卡组减费。"""
+    """手动打出时只处理卡组减费。"""
     player = event.player
-    for holder in (ground.decks[player].cards, ground.hands[player].cards):
-        for item in holder:
-            if item.country is Country.GERMANY and item.cost % 2 == 1 and item is not card:
-                item.apply_permanent(cost=-1)
+    for item in list(ground.decks[player].cards):
+        if item.country is Country.GERMANY and item.cost % 2 == 1:
+            item.apply_permanent(cost=-1)
 
 
 CARD_DATA = CardData(
