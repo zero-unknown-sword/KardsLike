@@ -35,9 +35,6 @@ def _front_and_homeland(ground: BattleGround) -> None:
     if target is None:
         return
     ground.move_to_hand(target, player)
-    for card in list(ground.decks[player].cards):
-        if card.country is Country.GERMANY and card.cost % 2 == 1:
-            card.apply_permanent(cost=-1)
 
 
 TURN_START_HOOKS.append(_front_and_homeland)
