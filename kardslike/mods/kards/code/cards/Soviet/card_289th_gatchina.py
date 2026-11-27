@@ -18,6 +18,7 @@ from main import (
 )
 from mods.kards.code.keywords.blitz import KEYWORD as BLITZ
 from mods.kards.code.keywords.bond import KEYWORD as BOND
+from mods.kards.code.keywords.smoke import KEYWORD as SMOKE
 from mods.kards.code.keywords.destruction import KEYWORD as DESTRUCTION
 
 
@@ -42,13 +43,13 @@ CARD_DATA = CardData(
     country=Country.SOVIET,
     cost=2,
     display_name="加特契纳第 289 团",
-    text="闪击, 协力。亡计：抽 1 张牌。使友方总部获得等同于其花费的防御力。",
+    text="闪击, 烟幕, 协力。亡计：抽 1 张牌。使友方总部获得等同于其花费的防御力。",
     art="289th_gatchina.png",
     rare=Rarity.ELITE,
     at=5,
     df=2,
     operation_cost=2,
-    keywords=[BLITZ, BOND, DESTRUCTION],
+    keywords=[BLITZ, BOND, SMOKE, DESTRUCTION],
     procedures=[
         Procedure(
             DESTRUCTION,

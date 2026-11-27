@@ -17,13 +17,33 @@ from main import (
     Player,
     Procedure,
     Rarity,
-    Zone,
-    cards,
+    TURN_END_HOOKS,
 )
+from card_flows import discard_cards
+
+DISCARD_TAG = "DISCARD_NEXT_END"
+
+
+def _discard_delayed(ground: BattleGround, player: Player) -> None:
+    """下个友方回合结束时弃掉围困抽到的牌。"""
+    cards = [
+        card
+        for card in ground.hands[player].cards
+        if DISCARD_TAG in card.tags and getattr(card, "discard_after_turn", 99) < ground.turn_count
+    ]
+    if cards:
+        discard_cards(ground, player, cards)
+
+
+TURN_END_HOOKS.append(_discard_delayed)
+
 
 def action(card: Card, event: Event, ground: BattleGround) -> None:
     for _ in range(4):
-        ground.draw(event.player, card)
+        drawn = ground.draw(event.player, card)
+        if drawn is not None:
+            drawn.tags.add(DISCARD_TAG)
+            drawn.discard_after_turn = ground.turn_count
 
 
 CARD_DATA = CardData(

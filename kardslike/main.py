@@ -2092,6 +2092,12 @@ class ShadowTimer:
 DEPLOY_FALLBACK_HOOKS: list[Callable[["BattleGround", Player, Card], None]] = []
 """部署兜底流程钩子, 在部署效果之后、ENTER 之前按注册顺序执行"""
 
+TURN_START_HOOKS: list[Callable[["BattleGround"], None]] = []
+"""回合开始钩子, 供卡牌实现自己的开局/回合开始机制"""
+
+TURN_END_HOOKS: list[Callable[["BattleGround", Player], None]] = []
+"""回合结束钩子, 供卡牌实现延迟弃牌等机制"""
+
 
 class BattleGround:
     """
@@ -2789,11 +2795,15 @@ class BattleGround:
         self.pending_turn_start[player] = []
         for callback in callbacks:
             callback()
+        for hook in TURN_START_HOOKS:
+            hook(self)
 
     def end_turn(self) -> None:
         """结束当前回合, 移交回合权并开始对方回合并检查胜负"""
         logger.debug("回合结束: 玩家 %s, 回合 %s", self.turn_owner, self.turn_count)
         player = self.turn_owner
+        for hook in TURN_END_HOOKS:
+            hook(self, player)
         for line in (
             self.support_lines[Player.A],
             self.support_lines[Player.B],
@@ -3372,6 +3382,8 @@ class BattleGround:
             until_turn_end: 是否在本次回合结束时移除压制
         """
         if card.zone is not Zone.BOARD:
+            return
+        if card.has_tag(CardTag.UNINHIBITABLE):
             return
         owner = card.controller
         logger.trace(
