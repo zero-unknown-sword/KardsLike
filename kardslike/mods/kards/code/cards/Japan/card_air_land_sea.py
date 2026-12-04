@@ -6,11 +6,11 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity
+from main import CombatGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity
 from mods.kards.code.keywords.develop import KEYWORD as DEVELOP, execute as develop
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     失去 1 个指挥点槽, 开发 1 张构筑外的牌
 

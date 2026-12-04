@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -24,7 +24,7 @@ from mods.kards.code.keywords.blitz import KEYWORD as BLITZ
 from mods.kards.code.keywords.bond import KEYWORD as BOND
 
 
-def target_valid(target: Card, player: Player, ground: BattleGround) -> bool:
+def target_valid(target: Card, player: Player, ground: CombatGround) -> bool:
     """
     目标: 任意单位
 
@@ -39,7 +39,7 @@ def target_valid(target: Card, player: Player, ground: BattleGround) -> bool:
     return target.is_unit
 
 
-def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
+def deployed(card: Card, event: Event, ground: CombatGround) -> bool:
     """
     部署时触发, 此时 ENTER 尚未广播
 
@@ -54,7 +54,7 @@ def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
     return event.card is card and event.method is EntryMethod.DEPLOY
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     将 1 个单位返回手牌; 若为友方单位则抽 1 张牌
 

@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -22,7 +22,7 @@ from main import (
 from mods.kards.code.keywords.armor import KEYWORD as ARMOR
 
 
-def returned(card: Card, event: Event, ground: BattleGround) -> bool:
+def returned(card: Card, event: Event, ground: CombatGround) -> bool:
     """被返回手牌时触发"""
     return (
         event.dict.get("card") is card
@@ -30,7 +30,7 @@ def returned(card: Card, event: Event, ground: BattleGround) -> bool:
     )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """召集 1 个复制到支援阵线"""
     copy = cards.create(card.card_id)
     ground.add_unit(card.controller, copy)

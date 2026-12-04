@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -20,12 +20,12 @@ from main import (
 )
 
 
-def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
+def deployed(card: Card, event: Event, ground: CombatGround) -> bool:
     """部署时触发"""
     return event.card is card and event.method is EntryMethod.DEPLOY
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """抽取卡组中花费最低的指令"""
     ground.draw_filtered(
         card.controller,

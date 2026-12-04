@@ -6,9 +6,9 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity
+from main import CombatGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity
 
-from main import BattleGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity
+from main import CombatGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity
 from mods.kards.code.keywords.blitz import KEYWORD as BLITZ
 
 CARD_DATA = CardData(

@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -20,7 +20,7 @@ from main import (
 )
 
 
-def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
+def deployed(card: Card, event: Event, ground: CombatGround) -> bool:
     """
     条件: 有单位部署
 
@@ -36,7 +36,7 @@ def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
     return isinstance(unit, Card) and unit.is_unit and event.method == EntryMethod.DEPLOY
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     敌方总部受到 1 点伤害, 友方总部 +1 防御力
 

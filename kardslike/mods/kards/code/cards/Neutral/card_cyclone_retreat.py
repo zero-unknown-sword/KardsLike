@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -22,7 +22,7 @@ from main import (
     Zone,
 )
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """所有单位撤退"""
     for unit in list(ground.all_targets()):
         if unit.is_unit and unit.zone is Zone.BOARD:

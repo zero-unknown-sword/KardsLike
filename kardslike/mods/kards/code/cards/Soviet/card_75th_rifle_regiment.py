@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,7 +21,7 @@ from main import (
 from mods.kards.code.keywords.guard import KEYWORD as GUARD
 
 
-def targeted_by_enemy(card: Card, event: Event, ground: BattleGround) -> bool:
+def targeted_by_enemy(card: Card, event: Event, ground: CombatGround) -> bool:
     """
     是否被敌方效果指向
 
@@ -47,7 +47,7 @@ def targeted_by_enemy(card: Card, event: Event, ground: BattleGround) -> bool:
     )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     在被指向时, 将 1 个复制加入友方 HQ 相邻处
 

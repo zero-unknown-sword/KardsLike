@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,7 +21,7 @@ from mods.kards.code.keywords.guard import KEYWORD as GUARD
 from mods.kards.code.keywords.destruction import KEYWORD as DESTRUCTION
 
 
-def last_rites(card: Card, event: Event, ground: BattleGround) -> None:
+def last_rites(card: Card, event: Event, ground: CombatGround) -> None:
     """
     亡计: 抽 1 张牌, 将 1 张步兵第 414 团洗入卡组
 

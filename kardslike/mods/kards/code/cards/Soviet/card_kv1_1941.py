@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardTag,
@@ -22,12 +22,12 @@ from main import (
 from mods.kards.code.keywords.armor import KEYWORD as ARMOR
 
 
-def enemy_drew(card: Card, event: Event, ground: BattleGround) -> bool:
+def enemy_drew(card: Card, event: Event, ground: CombatGround) -> bool:
     """敌方抽牌"""
     return event.player is card.controller.opponent
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """对敌方总部造成 2 点伤害"""
     enemy = card.controller.opponent
     ground.damage(ground.hqs[enemy], 2, card, DamageType.NONE)

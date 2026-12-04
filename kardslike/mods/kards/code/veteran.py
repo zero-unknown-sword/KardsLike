@@ -13,7 +13,7 @@ _ROOT = Path(__file__).resolve().parents[3]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, EventType, MAX_STAT, Procedure
+from main import CombatGround, Card, EventType, MAX_STAT, Procedure
 from mods.kards import VeteranProfile
 
 VETERAN_KEY = "veteran"
@@ -33,7 +33,7 @@ def veteran_profile(card: Card) -> VeteranProfile | None:
     return profile if isinstance(profile, dict) else None
 
 
-def promote(card: Card, ground: BattleGround) -> bool:
+def promote(card: Card, ground: CombatGround) -> bool:
     """将单位升为老兵。
 
     只替换单位自身的基础数据与基础效果, 保留其他卡牌赋予的
@@ -88,7 +88,7 @@ def promote(card: Card, ground: BattleGround) -> bool:
 def veteran_procedure(
     profile: VeteranProfile,
     trigger: EventType,
-    condition: Callable[[Card, "Event", BattleGround], bool],
+    condition: Callable[[Card, "Event", CombatGround], bool],
 ) -> Procedure:
     """创建一个满足条件后升为老兵的基础效果。
 
@@ -101,7 +101,7 @@ def veteran_procedure(
         升级流程
     """
 
-    def action(card: Card, event: "Event", ground: BattleGround) -> None:
+    def action(card: Card, event: "Event", ground: CombatGround) -> None:
         promote(card, ground)
 
     return Procedure(trigger, condition, action)

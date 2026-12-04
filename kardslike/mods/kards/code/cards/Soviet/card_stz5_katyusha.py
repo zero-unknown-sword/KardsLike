@@ -9,7 +9,7 @@ if str(_ROOT) not in sys.path:
 from mods.kards.code.keywords.blitz import KEYWORD as BLITZ
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -23,7 +23,7 @@ from main import (
 )
 
 
-def dealt_damage(card: Card, event: Event, ground: BattleGround) -> bool:
+def dealt_damage(card: Card, event: Event, ground: CombatGround) -> bool:
     """自身造成对战伤害时触发。"""
     return (
         event.dict.get("source") is card
@@ -33,7 +33,7 @@ def dealt_damage(card: Card, event: Event, ground: BattleGround) -> bool:
     )
 
 
-def add_blast(card: Card, event: Event, ground: BattleGround) -> None:
+def add_blast(card: Card, event: Event, ground: CombatGround) -> None:
     """按伤害量把爆破加入手牌。"""
     amount = int(event.dict.get("amount", 0))
     for _ in range(amount):

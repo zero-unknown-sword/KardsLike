@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,7 +21,7 @@ from main import (
 )
 
 
-def _crossfire(card: Card, event: Event, ground: BattleGround) -> None:
+def _crossfire(card: Card, event: Event, ground: CombatGround) -> None:
     """对所有敌方单位各造成 1 点伤害，若有单位被消灭则重复。"""
     player = event.player
     while True:

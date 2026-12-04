@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -24,7 +24,7 @@ from mods.kards.code.keywords.destruction import KEYWORD as DESTRUCTION
 from mods.kards.code.keywords.guard import KEYWORD as GUARD
 
 
-def destroyed(card: Card, event: Event, ground: BattleGround) -> bool:
+def destroyed(card: Card, event: Event, ground: CombatGround) -> bool:
     """自身被消灭时触发"""
     return (
         event.dict.get("card") is card
@@ -32,7 +32,7 @@ def destroyed(card: Card, event: Event, ground: BattleGround) -> bool:
     )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """召集步兵第 89 团"""
     player = card.controller
     token = cards.create("kards:card_89th_infantry_regiment")

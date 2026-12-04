@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -24,11 +24,11 @@ from main import (
 from main import EntryMethod
 
 
-def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
+def deployed(card: Card, event: Event, ground: CombatGround) -> bool:
     return event.card is card and event.method is EntryMethod.DEPLOY
 
 
-def draw_if_infantry(card: Card, event: Event, ground: BattleGround) -> None:
+def draw_if_infantry(card: Card, event: Event, ground: CombatGround) -> None:
     if any(unit.type.name == "INFANTRY" for unit in ground.support_lines[card.controller].units):
         ground.draw(card.controller, card)
 

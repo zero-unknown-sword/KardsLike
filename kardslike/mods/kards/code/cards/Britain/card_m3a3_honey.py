@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -19,12 +19,12 @@ from main import (
 )
 
 
-def friendly_drew(card: Card, event: Event, ground: BattleGround) -> bool:
+def friendly_drew(card: Card, event: Event, ground: CombatGround) -> bool:
     """友方抽牌"""
     return event.player is card.controller
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """友方总部 +1 防御力"""
     ground.buff(ground.hqs[card.controller], df=1)
 

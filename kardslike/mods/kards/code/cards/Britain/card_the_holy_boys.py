@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,7 +21,7 @@ from main import (
 from mods.kards.code.keywords.guard import KEYWORD as GUARD
 
 
-def neutral_used(card: Card, event: Event, ground: BattleGround) -> bool:
+def neutral_used(card: Card, event: Event, ground: CombatGround) -> bool:
     """本回合第一次友方使用中立牌"""
     used = event.card
     return (
@@ -32,7 +32,7 @@ def neutral_used(card: Card, event: Event, ground: BattleGround) -> bool:
     )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """所有友方单位 +1+1"""
     card.last_trigger_turn = ground.turn_count
     for unit in ground.units_in_effect_order(card.controller):

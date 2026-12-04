@@ -6,24 +6,24 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, CardData, CardTag, CardType, Country, Event, EventType, Player, Procedure, Rarity
+from main import CombatGround, Card, CardData, CardTag, CardType, Country, Event, EventType, Player, Procedure, Rarity
 from mods.kards import VeteranProfile
 from mods.kards.code.veteran import promote
 
 
-def damaged(card: Card, event: Event, ground: BattleGround) -> bool:
+def damaged(card: Card, event: Event, ground: CombatGround) -> bool:
     """自身受到伤害"""
     return event.dict.get("target") is card and not card.has_keyword("veteran")
 
 
-def promote_action(card: Card, event: Event, ground: BattleGround) -> None:
+def promote_action(card: Card, event: Event, ground: CombatGround) -> None:
     """受伤后升为老兵"""
     promote(card, ground)
 
 
 BASE_PROC = Procedure(EventType.DAMAGED, damaged, promote_action)
 
-def veteran_aura(card: Card, event: Event, ground: BattleGround) -> None:
+def veteran_aura(card: Card, event: Event, ground: CombatGround) -> None:
     """为防御力为 1 的友方步兵提供 +2 攻击力"""
     for line in (
         ground.support_lines[Player.A],

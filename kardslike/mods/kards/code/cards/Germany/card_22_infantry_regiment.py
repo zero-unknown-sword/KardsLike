@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,7 +21,7 @@ from main import (
     cards,
 )
 
-def end_turn_draw(card: Card, event: Event, ground: BattleGround) -> bool:
+def end_turn_draw(card: Card, event: Event, ground: CombatGround) -> bool:
     return (
         card.zone is Zone.BOARD
         and event.player is card.controller

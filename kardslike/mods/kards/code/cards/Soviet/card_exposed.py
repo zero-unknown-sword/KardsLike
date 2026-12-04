@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -22,7 +22,7 @@ from main import (
 )
 
 
-def target_valid(target: Card, player: Player, ground: BattleGround) -> bool:
+def target_valid(target: Card, player: Player, ground: CombatGround) -> bool:
     """
     目标: 没有对战词条的单位
 
@@ -37,7 +37,7 @@ def target_valid(target: Card, player: Player, ground: BattleGround) -> bool:
     return target.is_unit and not has_combat_keyword(target)
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     对没有对战词条的单位造成 5 点伤害
 

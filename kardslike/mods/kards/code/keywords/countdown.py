@@ -6,10 +6,10 @@ _ROOT = Path(__file__).resolve().parents[4]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, Event, EventType, KeywordData, Procedure
+from main import CombatGround, Card, Event, EventType, KeywordData, Procedure
 
 
-def turn_start(card: Card, event: Event, ground: BattleGround) -> bool:
+def turn_start(card: Card, event: Event, ground: CombatGround) -> bool:
     """在自己的回合开始时降低倒计时"""
     return (
         card.zone is not None
@@ -18,7 +18,7 @@ def turn_start(card: Card, event: Event, ground: BattleGround) -> bool:
     )
 
 
-def tick(card: Card, event: Event, ground: BattleGround) -> None:
+def tick(card: Card, event: Event, ground: CombatGround) -> None:
     """倒计时 -1 并广播倒计时降低事件"""
     value = card.keyword_values.get("countdown")
     if not isinstance(value, int) or value <= 0:

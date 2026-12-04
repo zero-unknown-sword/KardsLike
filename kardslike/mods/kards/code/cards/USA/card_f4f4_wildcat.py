@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -20,7 +20,7 @@ from main import (
 )
 
 
-def moved_to_front(card: Card, event: Event, ground: BattleGround) -> bool:
+def moved_to_front(card: Card, event: Event, ground: CombatGround) -> bool:
     """
     条件: 本单位移动到前线
 
@@ -39,7 +39,7 @@ def moved_to_front(card: Card, event: Event, ground: BattleGround) -> bool:
     )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     将 1 个 F2A 水牛加入相邻处
 

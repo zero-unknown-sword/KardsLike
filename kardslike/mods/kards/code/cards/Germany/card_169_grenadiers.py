@@ -7,10 +7,10 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity, Zone
+from main import CombatGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity, Zone
 
 
-def enemy_order_resolved(card: Card, event: Event, ground: BattleGround) -> bool:
+def enemy_order_resolved(card: Card, event: Event, ground: CombatGround) -> bool:
     """敌方指令效果结算完成后"""
     return (
         card.zone is Zone.BOARD
@@ -20,7 +20,7 @@ def enemy_order_resolved(card: Card, event: Event, ground: BattleGround) -> bool
     )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """敌方随机弃 1 张手牌"""
     hand = ground.hands[event.player].cards
     if hand:

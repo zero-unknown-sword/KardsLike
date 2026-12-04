@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
 
 from main import CardData, CardType, Country, Rarity
 
-from main import BattleGround, Card, Event, EventType, Procedure
+from main import CombatGround, Card, Event, EventType, Procedure
 from mods.kards.code.weather import add_end_cleanup
 
 

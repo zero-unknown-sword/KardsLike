@@ -6,7 +6,7 @@ _ROOT = Path(__file__).resolve().parents[4]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, KeywordData, Player
+from main import CombatGround, Card, KeywordData, Player
 
 KEYWORD = KeywordData(
     name="开发",
@@ -15,7 +15,7 @@ KEYWORD = KeywordData(
 )
 
 
-def execute(ground: BattleGround, player: Player, source: Card) -> bool:
+def execute(ground: CombatGround, player: Player, source: Card) -> bool:
     """
     执行开发
 

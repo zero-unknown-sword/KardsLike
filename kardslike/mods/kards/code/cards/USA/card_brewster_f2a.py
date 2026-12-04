@@ -6,12 +6,12 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import CardData, CardTag, CardType, Country, Event, EventType, Procedure, BattleGround, Card
+from main import CardData, CardTag, CardType, Country, Event, EventType, Procedure, CombatGround, Card
 
 from main import Rarity
 
 
-def front_line_aura(card: Card, event: Event, ground: BattleGround) -> None:
+def front_line_aura(card: Card, event: Event, ground: CombatGround) -> None:
     """
     位于前线时获得 +1 攻击力
 

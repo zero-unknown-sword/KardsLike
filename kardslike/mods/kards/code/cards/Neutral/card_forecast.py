@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -23,7 +23,7 @@ from mods.kards.code.keywords.forecast import KEYWORD as FORECAST
 from mods.kards.code.weather import start_climate_choice
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     从蓝天、薄雾、狂风中选择一种气象
 

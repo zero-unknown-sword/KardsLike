@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,11 +21,11 @@ from main import (
 from mods.kards.code.weather import add_end_cleanup
 
 
-def _draw_buff(card: Card, event: Event, ground: BattleGround) -> bool:
+def _draw_buff(card: Card, event: Event, ground: CombatGround) -> bool:
     return card.zone is Zone.BOARD and event.player is card.controller
 
 
-def _gain_attack(card: Card, event: Event, ground: BattleGround) -> None:
+def _gain_attack(card: Card, event: Event, ground: CombatGround) -> None:
     card.buff(at=2)
     add_end_cleanup(ground, card.controller, lambda: card.buff(at=-2))
 

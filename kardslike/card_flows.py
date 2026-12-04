@@ -4,11 +4,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Iterable
 
 if TYPE_CHECKING:
-    from main import BattleGround, Card, Player
+    from main import CombatGround, Card, Player
 
 
 def discard_cards(
-    ground: "BattleGround",
+    ground: "CombatGround",
     player: "Player",
     cards: Iterable["Card"],
 ) -> int:
@@ -22,7 +22,7 @@ def discard_cards(
 
 
 def discard_random(
-    ground: "BattleGround",
+    ground: "CombatGround",
     player: "Player",
     count: int,
 ) -> int:

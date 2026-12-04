@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -19,13 +19,13 @@ from main import (
 )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """消灭所有对战词条数不大于 1 的单位。"""
-    battle_keywords = {"guard", "ambush", "blitz", "shock", "smoke", "fury", "armor"}
+    combat_keywords = {"guard", "ambush", "blitz", "shock", "smoke", "fury", "armor"}
     for unit in list(ground.all_targets()):
         if not unit.is_unit:
             continue
-        count = sum(1 for keyword in unit.keywords if keyword in battle_keywords)
+        count = sum(1 for keyword in unit.keywords if keyword in combat_keywords)
         if count <= 2:
             card.destroy(unit, ground)
 

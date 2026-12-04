@@ -2,7 +2,7 @@
 from typing import TYPE_CHECKING, Callable, NotRequired, TypedDict
 
 if TYPE_CHECKING:
-    from main import BattleGround, Card, Procedure
+    from main import CombatGround, Card, Procedure
 
 
 class VeteranProfile(TypedDict):
@@ -34,4 +34,4 @@ class VeteranProfile(TypedDict):
     base_procedures: NotRequired[list["Procedure"]]
     base_keywords: NotRequired[list[str]]
     base_tags: NotRequired[list[str]]
-    on_promote: NotRequired["Callable[[Card, BattleGround], None]"]
+    on_promote: NotRequired["Callable[[Card, CombatGround], None]"]

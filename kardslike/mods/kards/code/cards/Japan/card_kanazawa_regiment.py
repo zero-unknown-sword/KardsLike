@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -22,7 +22,7 @@ from main import (
 )
 
 
-def left_without_destruction(card: Card, event: Event, ground: BattleGround) -> bool:
+def left_without_destruction(card: Card, event: Event, ground: CombatGround) -> bool:
     """其他单位不因消灭离开战场时"""
     return (
         card.zone is Zone.BOARD
@@ -31,7 +31,7 @@ def left_without_destruction(card: Card, event: Event, ground: BattleGround) -> 
     )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """对敌方总部造成 2 点伤害, 使友方总部获得 +2 防御力"""
     player = card.controller
     ground.damage(ground.hqs[player.opponent], 2, card, DamageType.NONE)

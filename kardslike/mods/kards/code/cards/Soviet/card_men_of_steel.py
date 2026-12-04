@@ -6,10 +6,10 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity
+from main import CombatGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """所有友方单位获得 +1 重甲。"""
     for unit in ground.all_targets():
         if unit.is_unit and unit.controller is event.player:

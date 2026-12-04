@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -19,7 +19,7 @@ from main import (
 )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """使手中和卡组中的友方单位减费"""
     player = event.player
     for holder in (ground.hands[player].cards, ground.decks[player].cards):

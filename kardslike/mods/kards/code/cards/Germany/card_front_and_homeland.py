@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -22,7 +22,7 @@ from main import (
 )
 
 
-def _front_and_homeland(ground: BattleGround) -> None:
+def _front_and_homeland(ground: CombatGround) -> None:
     """第四回合开始：若还在卡组，抽取；然后让卡组奇数费德国牌 -1K。"""
     player = ground.turn_owner
     if ground.turns_taken[player] != 4:
@@ -40,7 +40,7 @@ def _front_and_homeland(ground: BattleGround) -> None:
 TURN_START_HOOKS.append(_front_and_homeland)
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """手动打出时只处理卡组减费。"""
     player = event.player
     for item in list(ground.decks[player].cards):

@@ -6,10 +6,10 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity
+from main import CombatGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     从卡组顶三张中选择一张, 其余置于卡组底
 

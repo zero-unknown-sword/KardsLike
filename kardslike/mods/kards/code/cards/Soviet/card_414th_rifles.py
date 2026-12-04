@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardTag,
@@ -22,7 +22,7 @@ from main import (
 from mods.kards.code.keywords.destruction import KEYWORD as DESTRUCTION
 
 
-def last_rites(card: Card, event: Event, ground: BattleGround) -> None:
+def last_rites(card: Card, event: Event, ground: CombatGround) -> None:
     """
     亡计: 抽 3 张牌, 友方 HQ 受 3 点伤害, 洗 1 张步兵第 97 团进卡组
 

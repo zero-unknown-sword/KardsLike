@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,12 +21,12 @@ from main import (
 )
 
 
-def target_valid(target: Card, player: Player, ground: BattleGround) -> bool:
+def target_valid(target: Card, player: Player, ground: CombatGround) -> bool:
     """目标为敌方单位。"""
     return target.is_unit and target.controller is not player
 
 
-def deploy_action(card: Card, event: Event, ground: BattleGround) -> None:
+def deploy_action(card: Card, event: Event, ground: CombatGround) -> None:
     """部署时与该敌方单位战斗。"""
     def apply(target: Card) -> None:
         ground.unit_combat(card, target)

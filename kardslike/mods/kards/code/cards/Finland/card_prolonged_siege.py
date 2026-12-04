@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -24,7 +24,7 @@ from card_flows import discard_cards
 DISCARD_TAG = "DISCARD_NEXT_END"
 
 
-def _discard_delayed(ground: BattleGround, player: Player) -> None:
+def _discard_delayed(ground: CombatGround, player: Player) -> None:
     """下个友方回合结束时弃掉围困抽到的牌。"""
     cards = [
         card
@@ -38,7 +38,7 @@ def _discard_delayed(ground: BattleGround, player: Player) -> None:
 TURN_END_HOOKS.append(_discard_delayed)
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     for _ in range(4):
         drawn = ground.draw(event.player, card)
         if drawn is not None:

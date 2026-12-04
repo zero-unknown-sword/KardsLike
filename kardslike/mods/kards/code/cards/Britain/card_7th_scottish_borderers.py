@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -19,7 +19,7 @@ from main import (
 )
 
 
-def intel_overflow(card: Card, event: Event, ground: BattleGround) -> bool:
+def intel_overflow(card: Card, event: Event, ground: CombatGround) -> bool:
     """
     条件: 友方产生情报溢出
 
@@ -34,7 +34,7 @@ def intel_overflow(card: Card, event: Event, ground: BattleGround) -> bool:
     return event.dict.get("player") is card.controller
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     每溢出 1 情报, 对敌方总部造成 1 点伤害
 

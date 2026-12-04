@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,7 +21,7 @@ from main import (
 from mods.kards.code.keywords.blitz import KEYWORD as BLITZ
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """抑制所有敌方单位，并加入一个具有闪击的轻步兵。"""
     player = event.player
     for unit in ground.all_targets():

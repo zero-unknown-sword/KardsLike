@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -23,12 +23,12 @@ from main import (
 )
 from mods.kards.code.weather import add_end_cleanup, add_turn_hook, start_climate_choice
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """本回合友方单位进入时 +2 攻击力和闪击"""
     player = event.player
     affected: list[Card] = []
 
-    def on_enter(event: Event, ground: BattleGround) -> None:
+    def on_enter(event: Event, ground: CombatGround) -> None:
         unit = event.dict.get("card")
         if not isinstance(unit, Card):
             return

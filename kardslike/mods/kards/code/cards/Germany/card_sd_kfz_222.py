@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,7 +21,7 @@ from main import (
 from mods.kards.code.keywords.blitz import KEYWORD as BLITZ
 
 
-def aura(card: Card, event: Event, ground: BattleGround) -> None:
+def aura(card: Card, event: Event, ground: CombatGround) -> None:
     """左右相邻的友方陆军 +1 攻击力。"""
     line = card.line
     if line is None:

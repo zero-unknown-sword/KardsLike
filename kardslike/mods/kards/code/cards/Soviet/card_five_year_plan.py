@@ -6,10 +6,10 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, CardData, CardType, Country, DamageType, Event, EventType, Procedure
+from main import CombatGround, Card, CardData, CardType, Country, DamageType, Event, EventType, Procedure
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     抽 5 张牌, 然后对友方总部造成 5 点伤害
 

@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -24,29 +24,29 @@ from mods.kards.code.keywords.countdown import KEYWORD as COUNTDOWN
 from mods.kards.code.veteran import promote
 
 
-def countdown_decreased(card: Card, event: Event, ground: BattleGround) -> bool:
+def countdown_decreased(card: Card, event: Event, ground: CombatGround) -> bool:
     """本单位的倒计时降低"""
     return card.zone is Zone.BOARD and event.card is card
 
 
-def countdown_payoff(card: Card, event: Event, ground: BattleGround) -> None:
+def countdown_payoff(card: Card, event: Event, ground: CombatGround) -> None:
     """倒计时降低: 抽 1 张牌, 对友方总部造成 2 点伤害"""
     player = card.controller
     ground.draw(player, card)
     ground.damage(ground.hqs[player], 2, card, DamageType.NONE)
 
 
-def countdown_finished(card: Card, event: Event, ground: BattleGround) -> bool:
+def countdown_finished(card: Card, event: Event, ground: CombatGround) -> bool:
     """倒计时剩余值为 0"""
     return card.zone is Zone.BOARD and event.card is card and event.dict.get("remaining") == 0
 
 
-def become_veteran(card: Card, event: Event, ground: BattleGround) -> None:
+def become_veteran(card: Card, event: Event, ground: CombatGround) -> None:
     """倒计时归零后升为老兵"""
     promote(card, ground)
 
 
-def veteran_enter_action(card: Card, ground: BattleGround) -> None:
+def veteran_enter_action(card: Card, ground: CombatGround) -> None:
     """升为老兵时, 其他友方单位和总部 +3 防御力"""
     player = card.controller
     for unit in ground.units_in_effect_order(player):

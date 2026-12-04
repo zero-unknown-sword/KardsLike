@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
 
 from main import (
     COMBAT_KEYWORDS,
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -23,7 +23,7 @@ from mods.kards.code.keywords.ambush import KEYWORD as AMBUSH
 from mods.kards.code.keywords.blitz import KEYWORD as BLITZ
 
 
-def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
+def deployed(card: Card, event: Event, ground: CombatGround) -> bool:
     """
     部署时触发
 
@@ -38,7 +38,7 @@ def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
     return event.card is card and event.method is EntryMethod.DEPLOY
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     统计拥有至少 2 个对战词条的友方单位, 每有 1 个抽 1
 

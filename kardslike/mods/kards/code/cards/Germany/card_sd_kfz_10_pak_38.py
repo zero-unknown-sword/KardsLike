@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -20,7 +20,7 @@ from main import (
 )
 
 
-def on_buff(card: Card, event: Event, ground: BattleGround) -> None:
+def on_buff(card: Card, event: Event, ground: CombatGround) -> None:
     """
     其他卡牌增加攻击力时, 自身获得 +1 攻击力直到回合结束
 

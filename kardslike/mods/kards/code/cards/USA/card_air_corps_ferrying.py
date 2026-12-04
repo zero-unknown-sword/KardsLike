@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -20,12 +20,12 @@ from main import (
 )
 
 
-def target_valid(target: Card, player: Player, ground: BattleGround) -> bool:
+def target_valid(target: Card, player: Player, ground: CombatGround) -> bool:
     """目标: 友方单位"""
     return target.is_unit and target.controller is player
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """剩余指挥点不小于 5 时全体 +1+1，否则单个友方单位 +1+1"""
     player = event.player
     if ground.kredits[player].credits >= 5:

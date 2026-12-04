@@ -6,10 +6,10 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, CardData, CardTag, CardType, Country, Event, Procedure
+from main import CombatGround, Card, CardData, CardTag, CardType, Country, Event, Procedure
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     部署: 将所有敌方单位返回其所有者手中
 

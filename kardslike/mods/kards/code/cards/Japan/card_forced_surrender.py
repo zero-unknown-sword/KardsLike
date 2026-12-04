@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -20,12 +20,12 @@ from main import (
 )
 
 
-def target_valid(target: Card, player: Player, ground: BattleGround) -> bool:
+def target_valid(target: Card, player: Player, ground: CombatGround) -> bool:
     """任意单位"""
     return target.is_unit
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """压制 1 个单位, 所有被压制的敌方单位额外压制一回合"""
     player = event.player
 

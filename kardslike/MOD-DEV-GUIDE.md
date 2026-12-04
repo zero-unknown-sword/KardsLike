@@ -105,7 +105,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -117,7 +117,7 @@ from main import (
 )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     ground.draw(event.player)
 
 
@@ -337,7 +337,7 @@ ground.develop_from_pool(player, source)
 - 其余进入弃牌区
 - 触发 `DEVELOP`
 
-## 13. 常用 BattleGround 方法
+## 13. 常用 CombatGround 方法
 
 ```python
 ground.draw(player)

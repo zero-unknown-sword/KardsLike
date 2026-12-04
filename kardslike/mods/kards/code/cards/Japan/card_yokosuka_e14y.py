@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -22,7 +22,7 @@ from mods.kards.code.keywords.blitz import KEYWORD as BLITZ
 from mods.kards.code.weather import start_climate_choice
 
 
-def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
+def deployed(card: Card, event: Event, ground: CombatGround) -> bool:
     """
     部署时触发
 
@@ -37,7 +37,7 @@ def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
     return event.card is card and event.method is EntryMethod.DEPLOY
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     部署: 预报
 

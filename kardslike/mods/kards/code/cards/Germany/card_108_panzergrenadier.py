@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -22,7 +22,7 @@ from main import (
 )
 
 
-def target_valid(target: Card, player: Player, ground: BattleGround) -> bool:
+def target_valid(target: Card, player: Player, ground: CombatGround) -> bool:
     """目标为花费不大于 4 的敌方单位。"""
     return (
         target.is_unit
@@ -31,7 +31,7 @@ def target_valid(target: Card, player: Player, ground: BattleGround) -> bool:
     )
 
 
-def _eighty_apply(card: Card, ground: BattleGround, target: Card) -> None:
+def _eighty_apply(card: Card, ground: CombatGround, target: Card) -> None:
     """转换目标并使其撤退。"""
     replacement = ground.transform_unit(
         target,
@@ -42,7 +42,7 @@ def _eighty_apply(card: Card, ground: BattleGround, target: Card) -> None:
         ground.retreat_unit(replacement, card)
 
 
-def deploy_action(card: Card, event: Event, ground: BattleGround) -> None:
+def deploy_action(card: Card, event: Event, ground: CombatGround) -> None:
     """部署时转换并撤退一个敌方单位。"""
     def apply(target: Card) -> None:
         _eighty_apply(card, ground, target)

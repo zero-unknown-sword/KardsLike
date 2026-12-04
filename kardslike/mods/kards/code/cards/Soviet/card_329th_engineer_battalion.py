@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -19,7 +19,7 @@ from main import (
 )
 
 
-def other_friendly_destroyed(card: Card, event: Event, ground: BattleGround) -> bool:
+def other_friendly_destroyed(card: Card, event: Event, ground: CombatGround) -> bool:
     """
     条件: 另一个友方单位被消灭
 
@@ -40,7 +40,7 @@ def other_friendly_destroyed(card: Card, event: Event, ground: BattleGround) -> 
     )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     使友方总部获得 +2 防御力
 

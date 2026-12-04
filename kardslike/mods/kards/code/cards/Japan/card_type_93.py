@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -20,7 +20,7 @@ from main import (
 )
 
 
-def aura(card: Card, event: Event, ground: BattleGround) -> None:
+def aura(card: Card, event: Event, ground: CombatGround) -> None:
     """
     其他友方单位获得 +1 攻击力
 

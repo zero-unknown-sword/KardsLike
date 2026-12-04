@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,7 +21,7 @@ from main import (
 from mods.kards.code.keywords.smoke import KEYWORD as SMOKE
 
 
-def enemy_killed(card: Card, event: Event, ground: BattleGround) -> bool:
+def enemy_killed(card: Card, event: Event, ground: CombatGround) -> bool:
     """友方回合中敌方单位被消灭。"""
     if card.zone is not Zone.BOARD or card.last_trigger_turn == ground.turn_count:
         return False
@@ -32,7 +32,7 @@ def enemy_killed(card: Card, event: Event, ground: BattleGround) -> bool:
     )
 
 
-def gain_credits(card: Card, event: Event, ground: BattleGround) -> None:
+def gain_credits(card: Card, event: Event, ground: CombatGround) -> None:
     """获得 2 个指挥点，每回合一次。"""
     card.last_trigger_turn = ground.turn_count
     ground.kredits[card.controller].credits += 2

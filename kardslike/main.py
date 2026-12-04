@@ -46,8 +46,8 @@ logger = cast(BetterLogger, logging.getLogger("kardslike"))
 
 MAX_STAT: Final[int] = 99
 MAX_HQ_DF: Final[int] = 99
-BATTLE_EN: Final[str] = "Battle (TBD)"
-"""战斗的英文名暂定"""
+COMBAT_EN: Final[str] = "Combat"
+"""对战的英文名"""
 """攻击力/防御力数值上限"""
 
 
@@ -234,7 +234,7 @@ class DamageType(StrEnum):
     Attributes:
         COUNTER: 反击伤害, 属于对战伤害
         ATTACK: 单位攻击伤害, 属于对战伤害
-        BATTLE: 战斗伤害, 由特殊的战斗触发(英文暂定 Battle (TBD))
+        COMBAT: 对战伤害, 由单位间的战斗触发
         HQ_ATTACK: 对总部的攻击伤害, 属于对抗伤害但不属于对战伤害
         OTHER: 其他伤害, 不属于对抗伤害
         NONE: 无类型伤害, 由卡牌效果直接造成
@@ -244,8 +244,8 @@ class DamageType(StrEnum):
     """反击伤害, 单位受到攻击时对攻击者造成, 属于对战伤害"""
     ATTACK = auto()
     """单位攻击伤害, 属于对战伤害"""
-    BATTLE = auto()
-    """战斗伤害, 由特殊的战斗触发"""
+    COMBAT = auto()
+    """对战伤害, 由单位间的战斗触发"""
     HQ_ATTACK = auto()
     """对总部造成的攻击伤害, 属于对抗伤害但不属于对战伤害"""
     OTHER = auto()
@@ -417,7 +417,7 @@ class EventType(IntEnum):
     事件类型, 使用 pygame 自定义事件编号, 作为 Procedure.trigger 与 Event.type 使用
 
     Attributes:
-        BATTLE_START: 战斗开始
+        COMBAT_START: 战斗开始
         DRAW: 抽牌
         USE: 使用卡牌
         PLAY: USE 的别名
@@ -439,7 +439,7 @@ class EventType(IntEnum):
         LOOT: 战利品选取
         BUFF: 属性增加
     """
-    BATTLE_START = pygame.event.custom_type()
+    COMBAT_START = pygame.event.custom_type()
     """
     战斗开始, 同时投递到 pygame 事件队列并经 emit 广播
 
@@ -683,7 +683,7 @@ class EventType(IntEnum):
 
 
 # 战斗开始事件, 会被投递到 pygame 事件队列
-BATTLE_START: int = EventType.BATTLE_START
+COMBAT_START: int = EventType.COMBAT_START
 
 
 def trigger_id(trigger: "EventType | str | int") -> int:
@@ -751,9 +751,9 @@ class Procedure:
     def __init__(
         self,
         trigger: "EventType | str | int | Keyword",
-        condition: Callable[["Card", Event, "BattleGround"], bool],
-        action: Callable[["Card", Event, "BattleGround"], None],
-        target_valid: Callable[["Card", "Player", "BattleGround"], bool] | None = None,
+        condition: Callable[["Card", Event, "CombatGround"], bool],
+        action: Callable[["Card", Event, "CombatGround"], None],
+        target_valid: Callable[["Card", "Player", "CombatGround"], bool] | None = None,
         any_zone: bool = False,
     ) -> None:
         """
@@ -768,7 +768,7 @@ class Procedure:
             target_valid: 指向目标合法性判断, 为 None 表示不需要指向
             any_zone: 是否允许在卡组/手牌中响应; 默认只允许在场上
         """
-        self.target_valid: Callable[["Card", "Player", "BattleGround"], bool] | None = target_valid
+        self.target_valid: Callable[["Card", "Player", "CombatGround"], bool] | None = target_valid
         """指向目标合法性判断"""
         self.any_zone: bool = any_zone
         """是否允许在卡组/手牌中响应"""
@@ -790,12 +790,12 @@ class Procedure:
                     if keyword.keyword_id == trigger or keyword.name == trigger:
                         self.trigger_keyword = keyword.keyword_id
                         break
-        self.condition: Callable[["Card", Event, "BattleGround"], bool] = condition
+        self.condition: Callable[["Card", Event, "CombatGround"], bool] = condition
         """触发条件"""
-        self.action: Callable[["Card", Event, "BattleGround"], None] = action
+        self.action: Callable[["Card", Event, "CombatGround"], None] = action
         """执行器"""
 
-    def __call__(self, card: "Card", event: Event, battleground: "BattleGround") -> None:
+    def __call__(self, card: "Card", event: Event, combat_ground: "CombatGround") -> None:
         """
         __call__
 
@@ -804,11 +804,11 @@ class Procedure:
         Args:
             card (Card): 流程所属卡牌
             event (Event): 事件
-            battleground (BattleGround): 战场对象
+            combat_ground (CombatGround): 战场对象
         """
-        self.run(card, event, battleground)
+        self.run(card, event, combat_ground)
 
-    def run(self, card: "Card", event: Event, ground: "BattleGround") -> None:
+    def run(self, card: "Card", event: Event, ground: "CombatGround") -> None:
         """
         处理事件
 
@@ -1273,7 +1273,7 @@ class Card:
         """
         return tag in self.tags
 
-    def destroy(self, target: "Card", ground: "BattleGround") -> None:
+    def destroy(self, target: "Card", ground: "CombatGround") -> None:
         """
         以自身为来源消灭目标
 
@@ -1283,7 +1283,7 @@ class Card:
         """
         ground.kill(target, source=self)
 
-    def remove(self, target: "Card", ground: "BattleGround") -> None:
+    def remove(self, target: "Card", ground: "CombatGround") -> None:
         """
         以自身为来源移除目标
 
@@ -1293,7 +1293,7 @@ class Card:
         """
         ground.remove_unit(target, source=self)
 
-    def return_hand(self, target: "Card", ground: "BattleGround") -> None:
+    def return_hand(self, target: "Card", ground: "CombatGround") -> None:
         """
         以自身为来源将目标返回手牌
 
@@ -1328,7 +1328,7 @@ class Card:
             return -1
         return self.line.units.index(self)
 
-    def update(self, event: Event, ground: "BattleGround") -> None:
+    def update(self, event: Event, ground: "CombatGround") -> None:
         """
         接收事件并触发自身效果
 
@@ -1970,7 +1970,7 @@ def _empty_card_ids() -> list[str]:
 
 
 @dataclass
-class BattleConfig:
+class CombatConfig:
     """
     战斗配置
 
@@ -2096,17 +2096,17 @@ class ShadowTimer:
     action: Callable[[], None]
 
 
-DEPLOY_FALLBACK_HOOKS: list[Callable[["BattleGround", Player, Card], None]] = []
+DEPLOY_FALLBACK_HOOKS: list[Callable[["CombatGround", Player, Card], None]] = []
 """部署兜底流程钩子, 在部署效果之后、ENTER 之前按注册顺序执行"""
 
-TURN_START_HOOKS: list[Callable[["BattleGround"], None]] = []
+TURN_START_HOOKS: list[Callable[["CombatGround"], None]] = []
 """回合开始钩子, 供卡牌实现自己的开局/回合开始机制"""
 
-TURN_END_HOOKS: list[Callable[["BattleGround", Player], None]] = []
+TURN_END_HOOKS: list[Callable[["CombatGround", Player], None]] = []
 """回合结束钩子, 供卡牌实现延迟弃牌等机制"""
 
 
-class BattleGround:
+class CombatGround:
     """
     战斗全局参数
 
@@ -2141,7 +2141,7 @@ class BattleGround:
         winner: 已分出胜负时的胜方
     """
 
-    def __init__(self, config: BattleConfig, deck_a: Deck, deck_b: Deck) -> None:
+    def __init__(self, config: CombatConfig, deck_a: Deck, deck_b: Deck) -> None:
         """
         创建战斗
 
@@ -2150,7 +2150,7 @@ class BattleGround:
             deck_a: 玩家 A 的卡组
             deck_b: 玩家 B 的卡组
         """
-        self.config: BattleConfig = config
+        self.config: CombatConfig = config
         """战斗配置"""
         self.turn_count: int = 1
         """当前回合序号, 从 1 开始"""
@@ -2209,7 +2209,7 @@ class BattleGround:
         """双方当前天气"""
         self.pending_actions: list[tuple[int, Callable[[], None]]] = []
         """延迟执行的动作"""
-        self.hooks: dict[int, list[Callable[[Event, "BattleGround"], None]]] = {}
+        self.hooks: dict[int, list[Callable[[Event, "CombatGround"], None]]] = {}
         """全局事件钩子"""
         self.targets: list[Card] = []
         """当前正在结算的卡牌目标列表"""
@@ -2260,7 +2260,7 @@ class BattleGround:
         return self.config.host_country if player is Player.A else self.config.guest_country
 
     def start(self) -> None:
-        """开始战斗, 洗牌发牌, 初始化先手指挥点并发出 BATTLE_START 事件"""
+        """开始战斗, 洗牌发牌, 初始化先手指挥点并发出 COMBAT_START 事件"""
         random.shuffle(self.decks[Player.A].cards)
         random.shuffle(self.decks[Player.B].cards)
         self.deal_initial_hands()
@@ -2272,7 +2272,7 @@ class BattleGround:
         self.turn_owner = self.first_player
         self.turns_taken[self.first_player] = 1
         start_event = pygame.event.Event(
-            BATTLE_START,
+            COMBAT_START,
             host=self.config.host_kind,
             guest=self.config.guest_kind,
             host_country=self.config.host_country,
@@ -2677,7 +2677,7 @@ class BattleGround:
             drawn.append(card)
         return drawn
 
-    def add_hook(self, trigger: "EventType | str | int", handler: Callable[[Event, "BattleGround"], None]) -> None:
+    def add_hook(self, trigger: "EventType | str | int", handler: Callable[[Event, "CombatGround"], None]) -> None:
         """
         注册全局钩子, 在事件广播前调用
 
@@ -3557,8 +3557,8 @@ class BattleGround:
             return
         attacker_at = attacker.at
         defender_at = defender.at
-        self.damage(attacker, defender_at, defender, DamageType.BATTLE)
-        self.damage(defender, attacker_at, attacker, DamageType.BATTLE)
+        self.damage(attacker, defender_at, defender, DamageType.COMBAT)
+        self.damage(defender, attacker_at, attacker, DamageType.COMBAT)
 
     def shadow_hq(self, player: Player) -> Card:
         """
@@ -5307,14 +5307,14 @@ def make_deck(
     )
 
 
-def create_battle() -> BattleGround:
+def create_combat() -> CombatGround:
     """
     创建默认对局, 本地玩家对阵电脑
 
     Returns:
         战斗全局参数
     """
-    config = BattleConfig(
+    config = CombatConfig(
         host_kind=PlayerKind.HUMAN,
         guest_kind=PlayerKind.AI,
         host_country=Country.SOVIET,
@@ -5326,7 +5326,7 @@ def create_battle() -> BattleGround:
     )
     deck_a = make_deck(config.host_deck, Player.A, config.host_country)
     deck_b = make_deck(config.guest_deck, Player.B, config.guest_country)
-    ground = BattleGround(config, deck_a, deck_b)
+    ground = CombatGround(config, deck_a, deck_b)
     for player in (Player.A, Player.B):
         ground.hqs[player].df = 20
         ground.hqs[player].max_df = 20
@@ -5339,7 +5339,7 @@ def create_battle() -> BattleGround:
 # 场景标识
 SCENE_MENU: str = "menu"
 SCENE_START: str = "start"
-SCENE_BATTLE: str = "battle"
+SCENE_COMBAT: str = "combat"
 SCENE_CARDS: str = "cards"
 
 START_HOME_RECT = pygame.Rect(18, 130, 118, 92)
@@ -5439,14 +5439,14 @@ class Global:
     Attributes:
         FPS: 帧率上限
         status: 程序运行状态
-        battle_ground: 战斗全局参数, 进入战斗前为 None
-        battle_ui: 战斗界面, 进入战斗前为 None
+        combat_ground: 战斗全局参数, 进入战斗前为 None
+        combat_ui: 战斗界面, 进入战斗前为 None
         save_data: 当前存档配置
     """
     FPS: int = 60
     status: Status = Status()
-    battle_ground: BattleGround | None = None
-    battle_ui: "BattleUI | None" = None
+    combat_ground: CombatGround | None = None
+    combat_ui: "CombatUI | None" = None
     card_browser: "CardBrowser | None" = None
     save_data: SaveData | None = None
 
@@ -5554,10 +5554,10 @@ def _on_start_option(text: str) -> None:
             logger.warning("未加载 kards mod, 无法进入对战")
             show_alert("未找到 kards mod, 无法开始对战\n\n请确认 mods/kards 目录存在且加载成功")
             return
-        ground = create_battle()
+        ground = create_combat()
         ground.start()
-        Global.battle_ground = ground
-        Global.status.scene = SCENE_BATTLE
+        Global.combat_ground = ground
+        Global.status.scene = SCENE_COMBAT
         logger.info("进入战斗")
     else:
         logger.info(f"点击了未实现的选项: {text}")
@@ -5765,7 +5765,7 @@ class AIController:
         self.chat_deadline: float = 0.0
         self.chat_live_key: tuple[int, str, str | None] | None = None
 
-    def _chat_step(self, ground: BattleGround, opponent: Player) -> None:
+    def _chat_step(self, ground: CombatGround, opponent: Player) -> None:
         """非阻塞对话 AI 步骤: 发布状态后每帧轮询动作。"""
         support = ground.support_lines[opponent]
         if not self.chat_waiting:
@@ -5844,7 +5844,7 @@ class AIController:
                 return
         ground.end_turn()
 
-    def step(self, ground: BattleGround) -> None:
+    def step(self, ground: CombatGround) -> None:
         """
         执行一步电脑决策: 能攻击则攻击, 否则移动, 否则出牌, 最后结束回合
 
@@ -5930,7 +5930,7 @@ class AIController:
         ground.end_turn()
 
 
-class BattleUI:
+class CombatUI:
     """
     战斗界面, 负责布局、绘制与点击交互
 
@@ -5985,7 +5985,7 @@ class BattleUI:
         self.notice_until: int = 0
         self.notice_start: int = 0
         self._last_message: str = ""
-        self.hooked_ground: BattleGround | None = None
+        self.hooked_ground: CombatGround | None = None
         self.deck_rect: pygame.Rect | None = None
         self.deck_rect_b: pygame.Rect | None = None
         self.keyword_icons: dict[str, Surface | None] = {}
@@ -6075,12 +6075,12 @@ class BattleUI:
 
     def _continue_after_match(self) -> None:
         """对局结束后返回开始界面"""
-        Global.battle_ground = None
+        Global.combat_ground = None
         Global.status.scene = SCENE_START
         self._clear_drag()
         self.message = ""
 
-    def _ensure_hooks(self, ground: BattleGround) -> None:
+    def _ensure_hooks(self, ground: CombatGround) -> None:
         """
         为当前战斗注册界面特效钩子
 
@@ -6144,7 +6144,7 @@ class BattleUI:
         ground.add_hook(EventType.CHOICE_RESOLVED, self._on_choice_resolved)
         self.hooked_ground = ground
 
-    def _on_add_deck_event(self, event: Event, ground: BattleGround) -> None:
+    def _on_add_deck_event(self, event: Event, ground: CombatGround) -> None:
         """
         记录卡牌加入卡组的动画
 
@@ -6170,7 +6170,7 @@ class BattleUI:
             (card, start, pygame.time.get_ticks() + delay)
         )
 
-    def _on_damaged_event(self, event: Event, ground: BattleGround) -> None:
+    def _on_damaged_event(self, event: Event, ground: CombatGround) -> None:
         """
         记录伤害来源与目标位置, 用于播放短点射子弹
 
@@ -6202,7 +6202,7 @@ class BattleUI:
             (source_pos, target_pos, pygame.time.get_ticks())
         )
 
-    def _on_attack_event(self, event: Event, ground: BattleGround) -> None:
+    def _on_attack_event(self, event: Event, ground: CombatGround) -> None:
         """记录单位攻击, 用于播放枪口闪光和射击轨迹。
 
         Args:
@@ -6287,7 +6287,7 @@ class BattleUI:
                 pygame.draw.circle(screen, (255, 220, 120), source_pos, 6, 2)
         self.damage_bullets = alive
 
-    def _on_choice_resolved(self, event: Event, ground: BattleGround) -> None:
+    def _on_choice_resolved(self, event: Event, ground: CombatGround) -> None:
         """
         记录三选一结果, 三张候选卡一起向左退出
 
@@ -6306,7 +6306,7 @@ class BattleUI:
             self.choice_move_anims.append((item, rect, now))
         self.choice_rects.clear()
 
-    def _draw_choice_move_anims(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_choice_move_anims(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制三选一卡牌向左退出的动画
 
@@ -6333,7 +6333,7 @@ class BattleUI:
             self._blit_card(screen, card, rect)
         self.choice_move_anims = alive
 
-    def _on_move_event(self, event: Event, ground: BattleGround) -> None:
+    def _on_move_event(self, event: Event, ground: CombatGround) -> None:
         """
         记录单位移动动画
 
@@ -6348,7 +6348,7 @@ class BattleUI:
         if record is not None:
             self.move_anims[id(card)] = (card, record[1].copy(), pygame.time.get_ticks() + 100)
 
-    def _on_shuffle_event(self, event: Event, ground: BattleGround) -> None:
+    def _on_shuffle_event(self, event: Event, ground: CombatGround) -> None:
         """
         记录卡组洗切动画
 
@@ -6360,7 +6360,7 @@ class BattleUI:
         if isinstance(player, Player):
             self.shuffle_anims[player] = pygame.time.get_ticks()
 
-    def _on_discard_event(self, event: Event, ground: BattleGround) -> None:
+    def _on_discard_event(self, event: Event, ground: CombatGround) -> None:
         """
         记录弃牌特效
 
@@ -6388,7 +6388,7 @@ class BattleUI:
         self.next_discard_anim = start + 260
         self.discard_anims.append((card, rect.copy(), start))
 
-    def _on_leave_fx(self, event: Event, ground: BattleGround) -> None:
+    def _on_leave_fx(self, event: Event, ground: CombatGround) -> None:
         """
         记录移除特效
 
@@ -6424,7 +6424,7 @@ class BattleUI:
         rect = record[1].copy() if record is not None else pygame.Rect(0, 0, self.card_w, self.card_h)
         self.remove_anims.append((card, rect, pygame.time.get_ticks()))
 
-    def _on_use_event(self, event: Event, ground: BattleGround) -> None:
+    def _on_use_event(self, event: Event, ground: CombatGround) -> None:
         """
         使用指令时记录左侧放大展示
 
@@ -6443,7 +6443,7 @@ class BattleUI:
             if rect is not None:
                 self.order_origins[id(card)] = rect.center
 
-    def _draw_showcase(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_showcase(self, screen: Surface, ground: CombatGround) -> None:
         """
         在屏幕左侧绘制放大展示的指令卡
 
@@ -6479,7 +6479,7 @@ class BattleUI:
             pygame.draw.rect(screen, (235, 235, 235), (x, y, width, height), 3, border_radius=6)
         self.showcase = alive
 
-    def _on_draw_event(self, event: Event, ground: BattleGround) -> None:
+    def _on_draw_event(self, event: Event, ground: CombatGround) -> None:
         """
         双方抽牌时记录一次飞牌动画
 
@@ -6498,7 +6498,7 @@ class BattleUI:
         if player is Player.A and isinstance(card, Card):
             self.hand_reveal[id(card)] = start + 200
 
-    def _on_enter_event(self, event: Event, ground: BattleGround) -> None:
+    def _on_enter_event(self, event: Event, ground: CombatGround) -> None:
         """
         单位部署时按拍桌等级触发画面震动
 
@@ -6602,7 +6602,7 @@ class BattleUI:
 
     def _end_turn(self) -> None:
         """结束当前回合并清空选中, 仅己方回合有效"""
-        ground = Global.battle_ground
+        ground = Global.combat_ground
         if ground is not None and ground.pending_choice is not None:
             ground.resolve_random_choice()
         if ground is not None and ground.pending_selection is not None:
@@ -6612,7 +6612,7 @@ class BattleUI:
         self.selected_hand = None
         self.selected_unit = None
 
-    def _auto_select(self, ground: BattleGround) -> None:
+    def _auto_select(self, ground: CombatGround) -> None:
         """
         结束回合时按从左到右自动完成选取
 
@@ -6660,7 +6660,7 @@ class BattleUI:
         Args:
             dt: 距上一帧的毫秒数
         """
-        ground = Global.battle_ground
+        ground = Global.combat_ground
         if ground is None:
             return
         live_key = (
@@ -6854,7 +6854,7 @@ class BattleUI:
         return image
 
     def _card_icon_items(
-        self, card: Card, ground: BattleGround
+        self, card: Card, ground: CombatGround
     ) -> list[tuple[str, str | int]]:
         """
         汇总一张卡需要显示的全部状态图标
@@ -6893,7 +6893,7 @@ class BattleUI:
         screen: Surface,
         card: Card,
         rect: pygame.Rect,
-        ground: BattleGround,
+        ground: CombatGround,
     ) -> None:
         """
         自动绘制一张卡右侧的全部图标
@@ -6981,7 +6981,7 @@ class BattleUI:
                     screen.blit(number, number.get_rect(center=center))
             y += size + gap
 
-    def _draw_all_keyword_icons(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_all_keyword_icons(self, screen: Surface, ground: CombatGround) -> None:
         """
         在所有卡牌绘制完成后统一绘制状态图标
 
@@ -6992,7 +6992,7 @@ class BattleUI:
         for card, rect in self.icon_entries:
             self._draw_card_icons(screen, card, rect, ground)
 
-    def _draw_hq_icons(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_hq_icons(self, screen: Surface, ground: CombatGround) -> None:
         """
         按与单位一致的方式绘制总部状态图标
 
@@ -7279,7 +7279,7 @@ class BattleUI:
         pairs, _, _ = self.line_items(screen, line, y)
         return pairs
 
-    def draw(self, screen: Surface, ground: BattleGround) -> None:
+    def draw(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制战斗界面
 
@@ -7386,7 +7386,7 @@ class BattleUI:
         offset_y = random.randint(-self.shake_strength, self.shake_strength)
         screen.blit(snapshot, (offset_x, offset_y))
 
-    def _draw_opponent_hand(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_opponent_hand(self, screen: Surface, ground: CombatGround) -> None:
         """绘制对手手牌卡背与明牌眼睛"""
         self.opp_eye_rect = None
         cards = ground.hands[Player.B].cards
@@ -7452,7 +7452,7 @@ class BattleUI:
         stamp.blit(text, text.get_rect(center=(size // 2, size // 2)))
         screen.blit(stamp, stamp.get_rect(center=rect.center))
 
-    def _draw_selection(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_selection(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制手牌选取的确认按钮与提示
 
@@ -7482,7 +7482,7 @@ class BattleUI:
         self._text(screen, "确定选取", rect.center, (255, 245, 225), center=True)
         self.confirm_rect = rect
 
-    def _draw_revealed_hover(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_revealed_hover(self, screen: Surface, ground: CombatGround) -> None:
         """
         鼠标悬停在对手明牌眼睛上时显示所有明牌
 
@@ -7524,7 +7524,7 @@ class BattleUI:
             pygame.draw.rect(screen, (235, 235, 235), rect, 2, border_radius=4)
             x += width + gap
 
-    def _draw_choose(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_choose(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制抉择: 来源卡牌飞到屏幕中间并分成左右两个选项
 
@@ -7571,7 +7571,7 @@ class BattleUI:
             if progress >= 1:
                 self.choose_rects.append((rect.copy(), option))
 
-    def _draw_choice(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_choice(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制三选一界面, 卡牌从右侧进入
 
@@ -7645,7 +7645,7 @@ class BattleUI:
             )
 
     def _target_predicate(
-        self, ground: BattleGround
+        self, ground: CombatGround
     ) -> Callable[[Card], bool] | None:
         """
         返回当前指向状态的目标判定函数
@@ -7671,7 +7671,7 @@ class BattleUI:
     def _draw_line(
         self,
         screen: Surface,
-        ground: BattleGround,
+        ground: CombatGround,
         line: Line,
         y: int,
         preview_index: int | None = None,
@@ -7858,7 +7858,7 @@ class BattleUI:
         Returns:
             RGB 颜色
         """
-        if kind is DamageType.BATTLE:
+        if kind is DamageType.COMBAT:
             return (255, 150, 60)
         if kind is DamageType.OTHER:
             return (190, 120, 255)
@@ -7959,7 +7959,7 @@ class BattleUI:
     def _draw_hq(
         self,
         screen: Surface,
-        ground: BattleGround,
+        ground: CombatGround,
         preview_line: Line | None = None,
         preview_index: int | None = None,
         dragging: Card | None = None,
@@ -8021,7 +8021,7 @@ class BattleUI:
                 overlay.fill((0, 0, 0, 100))
                 screen.blit(overlay, rect)
 
-    def _draw_front_marker(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_front_marker(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制前线所有者标记: 黑色直线加向下三角波纹
 
@@ -8047,7 +8047,7 @@ class BattleUI:
                 points = [(x, y), (x + step, y), (x + step // 2, y + size)]
             pygame.draw.polygon(screen, (0, 0, 0), points)
 
-    def _draw_turn_icon(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_turn_icon(self, screen: Surface, ground: CombatGround) -> None:
         """
         在回合所有者所在行的左侧绘制固定位置的回合指示图标
 
@@ -8069,7 +8069,7 @@ class BattleUI:
         self._text(screen, "当前回合", (x, y - size * 2), color)
 
     def _draw_kredits(
-        self, screen: Surface, ground: BattleGround, player: Player, x: int, y: int, label: str
+        self, screen: Surface, ground: CombatGround, player: Player, x: int, y: int, label: str
     ) -> None:
         """
         绘制一方的指挥点与槽
@@ -8107,7 +8107,7 @@ class BattleUI:
             (rect.right - slot_surface.get_width() - 8, rect.bottom - slot_surface.get_height() - 3),
         )
 
-    def _draw_own_hand(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_own_hand(self, screen: Surface, ground: CombatGround) -> None:
         """绘制己方手牌"""
         own_hand = ground.hands[Player.A].cards
         self.last_hand_rects = {}
@@ -8172,7 +8172,7 @@ class BattleUI:
             if request is not None and card in self.selection_cards:
                 self._draw_selection_stamp(screen, visual_rect)
 
-    def _draw_status(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_status(self, screen: Surface, ground: CombatGround) -> None:
         """绘制双方指挥点、提示与结束回合按钮"""
         panel_x = self.margin
         self._draw_kredits(
@@ -8204,7 +8204,7 @@ class BattleUI:
             screen.blit(image, self.end_button.rect)
         self._draw_notice(screen, ground)
 
-    def _draw_notice(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_notice(self, screen: Surface, ground: CombatGround) -> None:
         """
         在屏幕中央绘制横向渐变提示条
 
@@ -8248,7 +8248,7 @@ class BattleUI:
         text_surface.set_alpha(int(255 * fade))
         screen.blit(text_surface, text_surface.get_rect(center=(width // 2, y + bar_height // 2)))
 
-    def _draw_winner(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_winner(self, screen: Surface, ground: CombatGround) -> None:
         """绘制胜负遮罩与继续按钮"""
         overlay = pygame.Surface(screen.get_size(), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 160))
@@ -8264,7 +8264,7 @@ class BattleUI:
         self.continue_button.update()
         screen.blit(self.continue_button.image, self.continue_button.rect)
 
-    def _draw_deck_add_anims(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_deck_add_anims(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制卡牌飞向牌堆并加入的动画
 
@@ -8305,7 +8305,7 @@ class BattleUI:
             screen.blit(rotated, rect)
         self.deck_add_anims = alive
 
-    def _draw_decks(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_decks(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制双方牌堆, 斜放的卡背加剩余数量
 
@@ -8377,7 +8377,7 @@ class BattleUI:
             image.set_alpha(int(255 * fade))
             screen.blit(image, (x + offset_x, y + offset_y))
 
-    def _draw_return_anims(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_return_anims(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制单位回手动画: 先在原位置短暂停留, 再飞向手牌
 
@@ -8412,7 +8412,7 @@ class BattleUI:
             screen.blit(image, image.get_rect(center=(x, y)))
         self.return_anims = alive
 
-    def _draw_draw_anims(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_draw_anims(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制抽牌时从牌堆飞向手牌的卡背
 
@@ -8712,7 +8712,7 @@ class BattleUI:
         centers = [rect.centerx for rect in rects]
         return min(range(count), key=lambda i: abs(centers[i] - pos[0]))
 
-    def _preview_target(self, screen: Surface, ground: BattleGround) -> tuple[Line | None, int | None]:
+    def _preview_target(self, screen: Surface, ground: CombatGround) -> tuple[Line | None, int | None]:
         """
         计算当前拖拽的预览目标
 
@@ -8751,7 +8751,7 @@ class BattleUI:
             return None, None
         return None, None
 
-    def on_mouse_down(self, pos: tuple[int, int], screen: Surface, ground: BattleGround) -> None:
+    def on_mouse_down(self, pos: tuple[int, int], screen: Surface, ground: CombatGround) -> None:
         """
         按下左键: 结束回合按钮或开始拖拽
 
@@ -8832,7 +8832,7 @@ class BattleUI:
                     return
 
     def _preview_target_at(
-        self, screen: Surface, pos: tuple[int, int], ground: BattleGround
+        self, screen: Surface, pos: tuple[int, int], ground: CombatGround
     ) -> Card | None:
         """
         返回指向预览状态下鼠标处的合法目标
@@ -8864,7 +8864,7 @@ class BattleUI:
         return None
 
     def _pending_target_at(
-        self, screen: Surface, pos: tuple[int, int], ground: BattleGround
+        self, screen: Surface, pos: tuple[int, int], ground: CombatGround
     ) -> Card | None:
         """
         返回指向状态下鼠标处的合法目标
@@ -8896,7 +8896,7 @@ class BattleUI:
         return None
 
     def _target_at(
-        self, screen: Surface, pos: tuple[int, int], ground: BattleGround
+        self, screen: Surface, pos: tuple[int, int], ground: CombatGround
     ) -> tuple[Card | None, pygame.Rect | None]:
         """
         返回鼠标下可攻击的敌方单位或总部
@@ -8928,7 +8928,7 @@ class BattleUI:
             return ground.hqs[Player.B], hq_rect
         return None, None
 
-    def on_mouse_move(self, pos: tuple[int, int], screen: Surface, ground: BattleGround) -> None:
+    def on_mouse_move(self, pos: tuple[int, int], screen: Surface, ground: CombatGround) -> None:
         """
         拖动中更新鼠标位置与高亮目标
 
@@ -8946,7 +8946,7 @@ class BattleUI:
         else:
             self.hover_target, self.hover_rect = self._target_at(screen, pos, ground)
 
-    def _attack(self, ground: BattleGround, card: Card, target: Card) -> None:
+    def _attack(self, ground: CombatGround, card: Card, target: Card) -> None:
         """
         尝试攻击并给出提示
 
@@ -8964,7 +8964,7 @@ class BattleUI:
         else:
             self.message = "无法攻击：目标不合法或不在攻击范围内"
 
-    def on_mouse_up(self, pos: tuple[int, int], screen: Surface, ground: BattleGround) -> None:
+    def on_mouse_up(self, pos: tuple[int, int], screen: Surface, ground: CombatGround) -> None:
         """
         松开左键: 结算拖拽
 
@@ -9084,7 +9084,7 @@ class BattleUI:
         self.hover_target = None
         self.hover_rect = None
 
-    def _draw_drag(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_drag(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制拖拽中的红色箭头
 
@@ -9126,7 +9126,7 @@ class BattleUI:
         self._draw_stats_overlay(screen, self.drag_card, rect)
         pygame.draw.rect(screen, (255, 210, 80), rect, 2, border_radius=4)
 
-    def _draw_preview_target(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_preview_target(self, screen: Surface, ground: CombatGround) -> None:
         """
         指向预览时高亮鼠标下的合法目标
 
@@ -9143,7 +9143,7 @@ class BattleUI:
         if record is not None:
             pygame.draw.rect(screen, (235, 70, 70), record[1], 3, border_radius=4)
 
-    def _draw_target_arrow(self, screen: Surface, ground: BattleGround) -> None:
+    def _draw_target_arrow(self, screen: Surface, ground: CombatGround) -> None:
         """
         绘制指向状态的红色箭头与目标高亮
 
@@ -9898,7 +9898,7 @@ class CardBrowser:
                 self.scroll = max(0, self.scroll - (1 if event.y > 0 else -1))
 
 
-def draw_battle(screen: Surface, font: Font) -> None:
+def draw_combat(screen: Surface, font: Font) -> None:
     """
     绘制战斗场景
 
@@ -9906,8 +9906,8 @@ def draw_battle(screen: Surface, font: Font) -> None:
         screen: 屏幕 Surface
         font: 提示文字字体
     """
-    ground = Global.battle_ground
-    ui = Global.battle_ui
+    ground = Global.combat_ground
+    ui = Global.combat_ui
     if ground is None or ui is None:
         screen.fill((18, 22, 20))
         text = font.render("战斗未初始化", True, (200, 200, 200))
@@ -9961,27 +9961,27 @@ def loop(
             elif Global.status.scene == SCENE_CARDS:
                 if Global.card_browser is not None:
                     Global.card_browser.handle_event(event, screen)
-            elif Global.status.scene == SCENE_BATTLE:
-                ground = Global.battle_ground
-                ui = Global.battle_ui
+            elif Global.status.scene == SCENE_COMBAT:
+                ground = Global.combat_ground
+                ui = Global.combat_ui
                 if ground is not None and ui is not None:
                     ui.on_mouse_down(event.pos, screen, ground)
         elif event.type == pygame.MOUSEMOTION:
-            if Global.status.scene == SCENE_BATTLE:
-                ground = Global.battle_ground
-                ui = Global.battle_ui
+            if Global.status.scene == SCENE_COMBAT:
+                ground = Global.combat_ground
+                ui = Global.combat_ui
                 if ground is not None and ui is not None:
                     ui.on_mouse_move(event.pos, screen, ground)
         elif event.type == pygame.MOUSEBUTTONUP and event.button == 1:
-            if Global.status.scene == SCENE_BATTLE:
-                ground = Global.battle_ground
-                ui = Global.battle_ui
+            if Global.status.scene == SCENE_COMBAT:
+                ground = Global.combat_ground
+                ui = Global.combat_ui
                 if ground is not None and ui is not None:
                     ui.on_mouse_up(event.pos, screen, ground)
         elif event.type == pygame.MOUSEWHEEL and Global.status.scene == SCENE_CARDS:
             if Global.card_browser is not None:
                 Global.card_browser.handle_event(event, screen)
-        elif event.type == BATTLE_START:
+        elif event.type == COMBAT_START:
             logger.info(
                 "战斗开始 host=%s guest=%s host_country=%s guest_country=%s",
                 event.host,
@@ -10005,13 +10005,13 @@ def loop(
     elif Global.status.scene == SCENE_CARDS:
         if Global.card_browser is not None:
             Global.card_browser.draw(screen)
-    elif Global.status.scene == SCENE_BATTLE:
-        ground = Global.battle_ground
+    elif Global.status.scene == SCENE_COMBAT:
+        ground = Global.combat_ground
         if ground is not None:
             ground.update(dt)
-        if Global.battle_ui is not None:
-            Global.battle_ui.update(dt)
-        draw_battle(screen, font)
+        if Global.combat_ui is not None:
+            Global.combat_ui.update(dt)
+        draw_combat(screen, font)
     pygame.display.flip()
 
 
@@ -10091,7 +10091,7 @@ def main() -> None:
         button_size,
     )
     button_group = make_start_buttons(screen.get_width(), screen.get_height(), font)
-    Global.battle_ui = BattleUI(loader, assets, font)
+    Global.combat_ui = CombatUI(loader, assets, font)
     logger.info("启动完成, 总用时: %.1f ms", (time.perf_counter() - start_time) * 1000)
 
     clock = Clock()

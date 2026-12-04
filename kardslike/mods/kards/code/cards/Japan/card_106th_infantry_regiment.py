@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardTag,
@@ -21,7 +21,7 @@ from main import (
 )
 
 
-def deploy_action(card: Card, event: Event, ground: BattleGround) -> None:
+def deploy_action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     部署: 指向一个目标, 对其造成 1 点伤害
 
@@ -45,7 +45,7 @@ def deploy_action(card: Card, event: Event, ground: BattleGround) -> None:
     )
 
 
-def destroy_action(card: Card, event: Event, ground: BattleGround) -> None:
+def destroy_action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     亡计: 将一张步兵第 106 联队加入手牌
 

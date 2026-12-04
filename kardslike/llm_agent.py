@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from main import BattleGround, Card, Player
+    from main import CombatGround, Card, Player
 
 try:
     from openai import OpenAI
@@ -75,7 +75,7 @@ class DeepSeekPlanner:
 
     def choose_card(
         self,
-        ground: "BattleGround",
+        ground: "CombatGround",
         player: "Player",
         cards: list["Card"],
     ) -> int | None:

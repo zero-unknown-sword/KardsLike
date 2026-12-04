@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,7 +21,7 @@ from main import (
 from mods.kards.code.keywords.guard import KEYWORD as GUARD
 
 
-def enemy_drew(card: Card, event: Event, ground: BattleGround) -> bool:
+def enemy_drew(card: Card, event: Event, ground: CombatGround) -> bool:
     """敌方抽牌且自身在手中"""
     return (
         card.zone is Zone.HAND
@@ -29,7 +29,7 @@ def enemy_drew(card: Card, event: Event, ground: BattleGround) -> bool:
     )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """费用 -1"""
     card.apply_permanent(cost=-1)
 

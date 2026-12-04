@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
 
 from main import CardData, CardType, Country, Rarity
 
-from main import BattleGround, Card, DamageType, Event, EventType, Procedure
+from main import CombatGround, Card, DamageType, Event, EventType, Procedure
 
 
 def target_valid(target, player, ground):

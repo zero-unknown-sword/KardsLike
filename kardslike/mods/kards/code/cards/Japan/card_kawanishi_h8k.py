@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -21,7 +21,7 @@ from main import (
 from mods.kards.code.weather import start_climate_choice
 
 
-def friendly_forecast(card: Card, event: Event, ground: BattleGround) -> bool:
+def friendly_forecast(card: Card, event: Event, ground: CombatGround) -> bool:
     """
     友方预报时触发
 
@@ -36,7 +36,7 @@ def friendly_forecast(card: Card, event: Event, ground: BattleGround) -> bool:
     return event.player is card.controller
 
 
-def draw_on_forecast(card: Card, event: Event, ground: BattleGround) -> None:
+def draw_on_forecast(card: Card, event: Event, ground: CombatGround) -> None:
     """
     友方预报时抽 1 张牌
 
@@ -48,7 +48,7 @@ def draw_on_forecast(card: Card, event: Event, ground: BattleGround) -> None:
     ground.draw(card.controller, card)
 
 
-def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
+def deployed(card: Card, event: Event, ground: CombatGround) -> bool:
     """
     部署时触发
 
@@ -63,7 +63,7 @@ def deployed(card: Card, event: Event, ground: BattleGround) -> bool:
     return event.card is card and event.method is EntryMethod.DEPLOY
 
 
-def deploy_forecast(card: Card, event: Event, ground: BattleGround) -> None:
+def deploy_forecast(card: Card, event: Event, ground: CombatGround) -> None:
     """
     部署: 预报
 

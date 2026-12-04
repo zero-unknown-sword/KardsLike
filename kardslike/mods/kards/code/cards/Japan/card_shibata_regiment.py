@@ -6,10 +6,10 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, CardData, CardType, Country, DamageType, Event, EventType, Procedure, Rarity, Zone
+from main import CombatGround, Card, CardData, CardType, Country, DamageType, Event, EventType, Procedure, Rarity, Zone
 
 
-def enemy_order(card: Card, event: Event, ground: BattleGround) -> bool:
+def enemy_order(card: Card, event: Event, ground: CombatGround) -> bool:
     """敌方使用指令时"""
     return (
         card.zone is Zone.BOARD
@@ -19,7 +19,7 @@ def enemy_order(card: Card, event: Event, ground: BattleGround) -> bool:
     )
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """对敌方总部造成 1 点伤害"""
     ground.damage(ground.hqs[card.controller.opponent], 1, card, DamageType.NONE)
 

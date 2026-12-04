@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from main import BattleGround, Card, Player
+    from main import CombatGround, Card, Player
 
 STATE_DIR = Path(__file__).resolve().parent / "chat_ai"
 STATE_FILE = STATE_DIR / "state.json"
@@ -19,7 +19,7 @@ ACTION_FILE = STATE_DIR / "action.json"
 LIVE_FILE = STATE_DIR / "live.json"
 
 
-def _unit_data(ground: "BattleGround", unit: "Card", index: int) -> dict[str, Any]:
+def _unit_data(ground: "CombatGround", unit: "Card", index: int) -> dict[str, Any]:
     return {
         "index": index,
         "name": unit.display_name or unit.name,
@@ -42,7 +42,7 @@ def reset_live() -> None:
     )
 
 
-def publish_live(ground: "BattleGround", waiting: bool = False) -> None:
+def publish_live(ground: "CombatGround", waiting: bool = False) -> None:
     """写入当前回合归属，供外部等待工具判断是否轮到 AI。"""
     owner = ground.turn_owner
     payload = {
@@ -56,7 +56,7 @@ def publish_live(ground: "BattleGround", waiting: bool = False) -> None:
     LIVE_FILE.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
 
 
-def publish_state(ground: "BattleGround", player: "Player") -> Path:
+def publish_state(ground: "CombatGround", player: "Player") -> Path:
     """把当前 AI 回合状态写入 state.json。"""
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     support = ground.support_lines[player]

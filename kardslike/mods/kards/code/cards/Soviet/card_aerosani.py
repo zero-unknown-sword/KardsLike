@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -22,7 +22,7 @@ from main import (
 )
 
 
-def target_valid(target: Card, player: Player, ground: BattleGround) -> bool:
+def target_valid(target: Card, player: Player, ground: CombatGround) -> bool:
     """目标: 敌方陆军或总部"""
     return (
         target.controller is not player
@@ -30,7 +30,7 @@ def target_valid(target: Card, player: Player, ground: BattleGround) -> bool:
     )
 
 
-def adjacent_targets(target: Card, ground: BattleGround) -> list[Card]:
+def adjacent_targets(target: Card, ground: CombatGround) -> list[Card]:
     """返回与目标相邻的单位和 HQ"""
     line = target.line
     if line is None or target not in line.units:
@@ -48,7 +48,7 @@ def adjacent_targets(target: Card, ground: BattleGround) -> list[Card]:
     return result
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """对目标及相邻目标各造成 2 点伤害"""
     player = event.player
 

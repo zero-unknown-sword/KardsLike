@@ -7,10 +7,10 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, CardData, CardType, Country, DamageType, Event, Procedure
+from main import CombatGround, Card, CardData, CardType, Country, DamageType, Event, Procedure
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     亡计: 对敌方总部造成 2 点伤害
 

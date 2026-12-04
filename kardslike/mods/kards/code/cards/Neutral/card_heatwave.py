@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -22,14 +22,14 @@ from main import (
 )
 from mods.kards.code.weather import add_turn_hook, start_climate_choice
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """所有陆军 +2 攻击力, 空军 +3 攻击力, 持续到回合结束"""
     player = event.player
 
     def amount_for(unit: Card) -> int:
         return 2 if unit.type in (CardType.INFANTRY, CardType.TANK, CardType.ARTILLERY) else 3
 
-    def apply_aura(event: Event, ground: BattleGround) -> None:
+    def apply_aura(event: Event, ground: CombatGround) -> None:
         for unit in ground.all_targets():
             if unit.is_unit:
                 ground.add_aura(unit, at=amount_for(unit), source=card)

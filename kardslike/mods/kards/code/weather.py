@@ -1,7 +1,7 @@
 """天气与预报的通用逻辑"""
 import random
 
-from main import BattleGround, Card, Event, EventType, Player, Zone, cards
+from main import CombatGround, Card, Event, EventType, Player, Zone, cards
 from typing import Callable
 
 CLIMATE_IDS: dict[str, str] = {
@@ -81,7 +81,7 @@ WEATHER_VARIANTS: dict[str, list[str]] = {
 
 
 def start_climate_choice(
-    ground: BattleGround,
+    ground: CombatGround,
     player: Player,
     source: Card,
 ) -> bool:
@@ -112,7 +112,7 @@ def start_climate_choice(
     )
 
 
-def set_weather(ground: BattleGround, player: Player, kind: str) -> None:
+def set_weather(ground: CombatGround, player: Player, kind: str) -> None:
     """
     记录玩家当前天气
 
@@ -125,7 +125,7 @@ def set_weather(ground: BattleGround, player: Player, kind: str) -> None:
 
 
 def start_forecast(
-    ground: BattleGround,
+    ground: CombatGround,
     player: Player,
     source: Card,
     kind: str,
@@ -168,10 +168,10 @@ def start_forecast(
 
 
 def add_turn_hook(
-    ground: BattleGround,
+    ground: CombatGround,
     player: Player,
     trigger: int,
-    handler: Callable[[Event, BattleGround], None],
+    handler: Callable[[Event, CombatGround], None],
     cleanup: Callable[[], None] | None = None,
 ) -> None:
     """
@@ -184,7 +184,7 @@ def add_turn_hook(
         handler: 事件处理函数
         cleanup: 清理函数
     """
-    def on_end(event: Event, ground: BattleGround) -> None:
+    def on_end(event: Event, ground: CombatGround) -> None:
         if event.player is not player:
             return
         handlers = ground.hooks.get(trigger, [])
@@ -201,7 +201,7 @@ def add_turn_hook(
 
 
 def add_end_cleanup(
-    ground: BattleGround,
+    ground: CombatGround,
     player: Player,
     cleanup: Callable[[], None],
 ) -> None:
@@ -213,7 +213,7 @@ def add_end_cleanup(
         player: 生效玩家
         cleanup: 清理函数
     """
-    def on_end(event: Event, ground: BattleGround) -> None:
+    def on_end(event: Event, ground: CombatGround) -> None:
         if event.player is not player:
             return
         end_handlers = ground.hooks.get(EventType.TURN_END, [])

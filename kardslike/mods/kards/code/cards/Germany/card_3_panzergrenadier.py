@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -20,7 +20,7 @@ from main import (
 from mods.kards.code.keywords.blitz import KEYWORD as BLITZ
 
 
-def _other_german_acted(card: Card, event: Event, ground: BattleGround) -> bool:
+def _other_german_acted(card: Card, event: Event, ground: CombatGround) -> bool:
     actor = event.dict.get("card")
     return (
         actor is not None
@@ -30,7 +30,7 @@ def _other_german_acted(card: Card, event: Event, ground: BattleGround) -> bool:
     )
 
 
-def _grow(card: Card, event: Event, ground: BattleGround) -> None:
+def _grow(card: Card, event: Event, ground: CombatGround) -> None:
     card.apply_permanent(at=1, df=1)
 
 

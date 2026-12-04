@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
 
 from main import CardData, CardType, Country, Rarity
 
-from main import BattleGround, Card, Event, EventType, Procedure, Zone
+from main import CombatGround, Card, Event, EventType, Procedure, Zone
 from mods.kards.code.keywords.guard import KEYWORD as GUARD
 
 CARD_DATA = CardData(

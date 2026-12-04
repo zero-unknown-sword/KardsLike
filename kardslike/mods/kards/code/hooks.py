@@ -10,10 +10,10 @@ _ROOT = Path(__file__).resolve().parents[3]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, DEPLOY_FALLBACK_HOOKS, Player
+from main import CombatGround, Card, DEPLOY_FALLBACK_HOOKS, Player
 
 
-def resolve_bond(ground: BattleGround, player: Player, card: Card) -> None:
+def resolve_bond(ground: CombatGround, player: Player, card: Card) -> None:
     """在部署效果之后结算协力。
 
     Args:

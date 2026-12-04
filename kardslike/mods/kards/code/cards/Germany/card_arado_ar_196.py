@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
 
 from main import CardData, CardType, Country, Rarity
 
-from main import BattleGround, Card, EntryMethod, Event, EventType, Procedure
+from main import CombatGround, Card, EntryMethod, Event, EventType, Procedure
 
 
 def deployed(card, event, ground):

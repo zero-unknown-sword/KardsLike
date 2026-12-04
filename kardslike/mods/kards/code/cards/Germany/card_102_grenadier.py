@@ -6,17 +6,17 @@ _ROOT = Path(__file__).resolve().parents[5]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from main import BattleGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity, Zone
+from main import CombatGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity, Zone
 from mods.kards import VeteranProfile
 from mods.kards.code.veteran import promote
 
 
-def acted(card: Card, event: Event, ground: BattleGround) -> bool:
+def acted(card: Card, event: Event, ground: CombatGround) -> bool:
     """本单位行动后"""
     return card.zone is Zone.BOARD and event.dict.get("card") is card
 
 
-def promote_action(card: Card, event: Event, ground: BattleGround) -> None:
+def promote_action(card: Card, event: Event, ground: CombatGround) -> None:
     """升为老兵"""
     promote(card, ground)
 

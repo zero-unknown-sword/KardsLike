@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -23,7 +23,7 @@ from main import (
 from mods.kards.code.keywords.pfwd import KEYWORD as PFWD
 from mods.kards.code.weather import set_weather, start_forecast
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     设置天气并开始预报
 

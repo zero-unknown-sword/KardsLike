@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import (
-    BattleGround,
+    CombatGround,
     Card,
     CardData,
     CardType,
@@ -19,7 +19,7 @@ from main import (
 )
 
 
-def destroy_action(card: Card, event: Event, ground: BattleGround) -> None:
+def destroy_action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     亡计: 将 1 张第 18 神射手团洗入卡组
 

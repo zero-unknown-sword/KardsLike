@@ -1,8 +1,8 @@
 """防御工事"""
-from main import BattleGround, Card, CardData, CardType, Country, Event, EventType, Procedure
+from main import CombatGround, Card, CardData, CardType, Country, Event, EventType, Procedure
 
 
-def action(card: Card, event: Event, ground: BattleGround) -> None:
+def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     使友方总部获得 +7 防御力
 
