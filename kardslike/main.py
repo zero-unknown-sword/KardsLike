@@ -7336,8 +7336,12 @@ class CombatUI:
             rect: 卡牌矩形
         """
         # 费用: DIY 500x702 坐标 left 17, top 3
-        self._cover(screen, rect, 0.015, 0.015, 0.100, 0.115, (49, 51, 46))
-        self._draw_value(screen, str(card.cost), rect, 0.079, 0.072, 0.108, (191, 198, 179))
+        # 反制只改费用区域: 底色变黄, 数字变白
+        is_counter = card.type is CardType.COUNTERMEASURE
+        cost_bg = (214, 174, 52) if is_counter else (49, 51, 46)
+        cost_color = (255, 255, 255) if is_counter else (191, 198, 179)
+        self._cover(screen, rect, 0.015, 0.015, 0.100, 0.115, cost_bg)
+        self._draw_value(screen, str(card.cost), rect, 0.079, 0.072, 0.108, cost_color)
         if not card.is_unit:
             return
         # 行动花费: left 62, top 45
