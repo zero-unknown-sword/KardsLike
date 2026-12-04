@@ -33,7 +33,7 @@ def target_valid(target: Card, player: Player, ground: CombatGround) -> bool:
 
 def _eighty_apply(card: Card, ground: CombatGround, target: Card) -> None:
     """转换目标并使其撤退。"""
-    replacement = ground.transform_unit(
+    replacement = ground.convert_unit(
         target,
         cards.create("kards:card_rout_unit"),
         source=card,

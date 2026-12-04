@@ -35,7 +35,7 @@ def action(card: Card, event: Event, ground: CombatGround) -> None:
         owner = target.controller
         for unit in list(ground.all_targets()):
             if unit.controller is owner and unit.is_unit and unit is not target:
-                ground.transform_unit(unit, target)
+                ground.convert_unit(unit, target)
 
     ground.request_target(player, card, target_valid, apply)
 

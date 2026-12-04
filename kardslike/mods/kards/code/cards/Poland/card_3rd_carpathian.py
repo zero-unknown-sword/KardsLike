@@ -31,7 +31,7 @@ CARD_DATA = CardData(
                 card.controller,
                 card,
                 lambda target: target.is_unit and target.controller is card.controller,
-                lambda target: ground.transform_unit(
+                lambda target: ground.convert_unit(
                     target,
                     __import__("main").cards.create("kards:card_steel_division"),
                     source=card,

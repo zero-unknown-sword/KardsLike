@@ -39,7 +39,7 @@ def _wolf_apply(card, event, ground, target):
     if target is None:
         return
     friendly = target.controller is card.controller
-    ground.transform_unit(target, __import__("main").cards.create("kards:card_rout_unit"), source=card)
+    ground.convert_unit(target, __import__("main").cards.create("kards:card_rout_unit"), source=card)
     if friendly:
         ground.draw(card.controller, card)
         ground.draw(card.controller, card)

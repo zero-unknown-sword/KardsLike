@@ -546,7 +546,7 @@ class EventType(IntEnum):
         at: 攻击力增量
         df: 防御力增量
     """
-    TRANSFORM = pygame.event.custom_type()
+    CONVERT = pygame.event.custom_type()
     """
     单位转换
 
@@ -4142,7 +4142,7 @@ class CombatGround:
         card.zone = Zone.HAND
         self.kredits[player].credits = min(self.kredits[player].credits + cost, self.kredits[player].slots)
 
-    def transform_unit(self, unit: Card, template: Card, source: Card | None = None) -> Card | None:
+    def convert_unit(self, unit: Card, template: Card, source: Card | None = None) -> Card | None:
         """把单位转换为模板的原始状态，保留战线位置和控制者。"""
         line = unit.line
         if line is None or not template.card_id:
@@ -4164,7 +4164,7 @@ class CombatGround:
         line.units[index] = replacement
         self.emit(
             Event(
-                EventType.TRANSFORM,
+                EventType.CONVERT,
                 card=replacement,
                 target=unit,
                 source=source if source is not None else template,

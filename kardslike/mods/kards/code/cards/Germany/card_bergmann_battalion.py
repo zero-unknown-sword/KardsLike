@@ -25,7 +25,7 @@ CARD_DATA = CardData(
     keywords=[BLITZ],
     procedures=[
         Procedure(
-            EventType.TRANSFORM,
+            EventType.CONVERT,
             lambda card, event, ground: (
                 event.player is card.controller
                 and card.zone is __import__("main").Zone.BOARD
