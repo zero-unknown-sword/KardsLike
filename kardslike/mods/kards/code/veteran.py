@@ -1,7 +1,7 @@
 """老兵机制
 
 老兵是 KARDS mod 内的特殊机制, 不进入 main 的核心规则:
-卡牌本身注册老兵档案, 满足条件时调用 promote 进行升阶。
+卡牌把老兵档案放进 CardData.addition["veteran"], 满足条件时调用 promote 升阶。
 """
 from __future__ import annotations
 
@@ -16,10 +16,15 @@ if str(_ROOT) not in sys.path:
 
 from main import BattleGround, Card, EventType, MAX_STAT, Procedure
 
+VETERAN_KEY = "veteran"
+"""CardData.addition 中存放老兵档案的键名"""
+
 
 @dataclass
 class VeteranProfile:
     """老兵档案
+
+    存放在 CardData.addition["veteran"] 中, 卡牌实例通过 Card.addition 读取。
 
     Attributes:
         at: 老兵攻击力
@@ -48,17 +53,17 @@ class VeteranProfile:
     on_promote: Callable[[Card, BattleGround], None] | None = None
 
 
-VETERANS: dict[str, VeteranProfile] = {}
-
-
-def register_veteran(card_id: str, profile: VeteranProfile) -> None:
-    """注册一张卡牌的老兵档案。
+def veteran_profile(card: Card) -> VeteranProfile | None:
+    """读取单位的老兵档案。
 
     Args:
-        card_id: 卡牌 id
-        profile: 老兵档案
+        card: 卡牌
+
+    Returns:
+        老兵档案, 卡牌未注册老兵时为 None
     """
-    VETERANS[card_id] = profile
+    profile = card.addition.get(VETERAN_KEY)
+    return profile if isinstance(profile, VeteranProfile) else None
 
 
 def promote(card: Card, ground: BattleGround) -> bool:
@@ -74,7 +79,7 @@ def promote(card: Card, ground: BattleGround) -> bool:
     Returns:
         是否成功升级
     """
-    profile = VETERANS.get(card.card_id)
+    profile = veteran_profile(card)
     if profile is None or not card.is_unit or card.has_keyword("veteran"):
         return False
 

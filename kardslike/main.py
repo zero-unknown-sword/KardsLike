@@ -903,6 +903,7 @@ class Card:
         zone: 所在区域
         deployed_turn: 部署时的回合序号
         acted_turn: 最近一次移动或攻击的回合序号
+        addition: 卡牌附加数据, 由 mod 自行解释, 例如老兵档案
     """
 
     def __init__(
@@ -927,6 +928,7 @@ class Card:
         card_id: str = "",
         sub_type: str = "",
         rarity: Rarity = Rarity.STANDARD,
+        addition: dict[str, Any] | None = None,
     ) -> None:
         """
         创建卡牌
@@ -949,8 +951,10 @@ class Card:
             heal_self: 指令是否治疗己方总部
             procedures: 流程列表
             tags: 卡牌自带的标签
+            addition: 卡牌附加数据, 由 mod 自行解释, 例如老兵档案
         """
         self.type: CardType = type
+        self.addition: dict[str, Any] = dict(addition) if addition is not None else {}
         self.card_id: str = card_id
         self.sub_type: str = sub_type
         self.rarity: Rarity = rarity
@@ -1730,6 +1734,7 @@ class CardData:
         effect: 卡牌效果, 可调用对象或效果数据
         procedures: 流程列表
         tags: 卡牌自带的标签
+        addition: 卡牌附加数据, 由 mod 自行解释, 核心规则不读取, 例如老兵档案
     """
     type: CardType
     country: Country
@@ -1754,6 +1759,7 @@ class CardData:
     procedures: list[Procedure] = field(default_factory=_empty_procedures)
     tags: list[str] = field(default_factory=_empty_tags)
     sub_type: str = ""
+    addition: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         """把注册关键词统一为 Keyword 实例, 并提取数值/流亡目标"""
@@ -1952,6 +1958,7 @@ def build_card(data: CardData) -> Card:
         card_id=data.card_id,
         sub_type=data.sub_type,
         rarity=data.rare if isinstance(data.rare, Rarity) else Rarity.STANDARD,
+        addition=data.addition,
     )
 
 # ==================== 战斗核心 ====================

@@ -7,7 +7,7 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import BattleGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity, Zone
-from mods.kards.code.veteran import VeteranProfile, promote, register_veteran
+from mods.kards.code.veteran import VeteranProfile, promote
 
 
 def acted(card: Card, event: Event, ground: BattleGround) -> bool:
@@ -44,6 +44,5 @@ CARD_DATA = CardData(
     df=3,
     operation_cost=1,
     procedures=BASE_PROCEDURES,
+    addition={"veteran": VETERAN},
 )
-
-register_veteran("kards:card_102_grenadier", VETERAN)

@@ -20,7 +20,7 @@ from main import (
     Zone,
 )
 from mods.kards.code.keywords.countdown import KEYWORD as COUNTDOWN
-from mods.kards.code.veteran import VeteranProfile, promote, register_veteran
+from mods.kards.code.veteran import VeteranProfile, promote
 
 
 def countdown_decreased(card: Card, event: Event, ground: BattleGround) -> bool:
@@ -83,6 +83,5 @@ CARD_DATA = CardData(
     operation_cost=1,
     keywords=[COUNTDOWN.with_val(2)],
     procedures=BASE_PROCEDURES,
+    addition={"veteran": VETERAN},
 )
-
-register_veteran("kards:card_216th_guards", VETERAN)
