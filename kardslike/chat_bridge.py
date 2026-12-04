@@ -68,7 +68,7 @@ def publish_state(ground: "CombatGround", player: "Player") -> Path:
     state = {
         "turn": ground.turn_count,
         "player": player.name,
-        "credits": ground.kredits[player].credits,
+        "credits": ground.kredits[player].credits + ground.hidden_counter_credits(player),
         "hq_df": ground.hqs[player].df,
         "enemy_hq_df": ground.hqs[enemy].df,
         "hand": [
