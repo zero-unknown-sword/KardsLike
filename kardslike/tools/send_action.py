@@ -40,7 +40,7 @@ def write_action(action: dict[str, Any]) -> None:
 
 def ai_ready() -> bool:
     try:
-        live = json.loads(LIVE_FILE.read_text(encoding="utf-8"))
+        live = json.loads(LIVE_FILE.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return False
     return bool(live.get("waiting") and live.get("ready") and live.get("owner") == "B")
@@ -60,10 +60,6 @@ def main() -> int:
     json_cmd = sub.add_parser("json")
     json_cmd.add_argument("payload")
     args = parser.parse_args()
-
-    if not ai_ready():
-        print("NOT_AI_TURN")
-        return 2
 
     if args.command == "play":
         action: dict[str, Any] = {"type": "play", "index": args.index}
@@ -87,6 +83,11 @@ def main() -> int:
         if not isinstance(action, dict):
             print("BAD_JSON")
             return 2
+
+    if not ai_ready():
+        print("NOT_AI_TURN")
+        return 2
+
     write_action(action)
     print(f"QUEUED {json.dumps(action, ensure_ascii=False)}")
     return 0

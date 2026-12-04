@@ -3,7 +3,7 @@
 用法:
     python kardslike/tools/wait_turn.py
     python kardslike/tools/wait_turn.py --timeout 600
-    python kardslike/tools/wait_turn.py --json
+    python kardslike/tools/wait_turn.py --json   (单行紧凑 JSON)
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ SEEN_FILE = CHAT_DIR / ".wait_seen"
 
 def read_json(path: Path) -> dict[str, object]:
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return {}
     return raw if isinstance(raw, dict) else {}
@@ -39,10 +39,10 @@ def state_mtime() -> int:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--timeout", type=float, default=600.0)
-    parser.add_argument("--json", action="store_true", help="只输出状态 JSON")
+    parser.add_argument("--json", action="store_true", help="状态以单行紧凑 JSON 输出")
     args = parser.parse_args()
     try:
-        seen = int(SEEN_FILE.read_text(encoding="utf-8").strip())
+        seen = int(SEEN_FILE.read_text(encoding="utf-8-sig").strip())
     except (OSError, ValueError):
         seen = 0
     deadline = time.monotonic() + args.timeout
@@ -65,7 +65,10 @@ def main() -> int:
             state = read_json(STATE_FILE)
             if state and str(state.get("turn")) == str(live.get("turn")):
                 SEEN_FILE.write_text(str(mtime), encoding="utf-8")
-                print(json.dumps(state, ensure_ascii=False, indent=2))
+                if args.json:
+                    print(json.dumps(state, ensure_ascii=False, separators=(",", ":")))
+                else:
+                    print(json.dumps(state, ensure_ascii=False, indent=2))
                 return 0
         time.sleep(0.25)
     print("WAIT_TIMEOUT")

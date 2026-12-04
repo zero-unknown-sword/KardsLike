@@ -135,7 +135,7 @@ def read_action() -> dict[str, Any] | None:
     if not ACTION_FILE.is_file():
         return None
     try:
-        raw = json.loads(ACTION_FILE.read_text(encoding="utf-8"))
+        raw = json.loads(ACTION_FILE.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
     if isinstance(raw, dict):

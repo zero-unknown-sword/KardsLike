@@ -6661,7 +6661,9 @@ class BattleUI:
             ground.turn_owner.name,
             ground.winner.name if ground.winner is not None else None,
         )
-        if ground.turn_owner is Player.A and live_key != self.ai_controller.chat_live_key:
+        if live_key != self.ai_controller.chat_live_key and (
+            ground.turn_owner is Player.A or ground.winner is not None
+        ):
             publish_live(ground, waiting=False)
             self.ai_controller.chat_live_key = live_key
         if ground.winner is not None:
