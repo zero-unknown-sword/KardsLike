@@ -7,7 +7,8 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import BattleGround, Card, CardData, CardTag, CardType, Country, Event, EventType, Player, Procedure, Rarity
-from mods.kards.code.veteran import VeteranProfile, promote
+from mods.kards import VeteranProfile
+from mods.kards.code.veteran import promote
 
 
 def damaged(card: Card, event: Event, ground: BattleGround) -> bool:
@@ -38,16 +39,16 @@ def veteran_aura(card: Card, event: Event, ground: BattleGround) -> None:
                 ground.add_aura(unit, at=2, source=card)
 
 
-VETERAN = VeteranProfile(
-    at=3,
-    df=3,
-    operation_cost=1,
-    art="511th_regiment_vet.png",
-    text="防御力为 1 的友方步兵具有 +2 攻击力。",
-    keywords=["ambush"],
-    procedures=[Procedure(EventType.LOOP, lambda card, event, ground: True, veteran_aura)],
-    base_procedures=[BASE_PROC],
-)
+VETERAN: VeteranProfile = {
+    "at": 3,
+    "df": 3,
+    "operation_cost": 1,
+    "art": "511th_regiment_vet.png",
+    "text": "防御力为 1 的友方步兵具有 +2 攻击力。",
+    "keywords": ["ambush"],
+    "procedures": [Procedure(EventType.LOOP, lambda card, event, ground: True, veteran_aura)],
+    "base_procedures": [BASE_PROC],
+}
 
 CARD_DATA = CardData(
     type=CardType.INFANTRY,

@@ -19,8 +19,9 @@ from main import (
     Rarity,
     Zone,
 )
+from mods.kards import VeteranProfile
 from mods.kards.code.keywords.countdown import KEYWORD as COUNTDOWN
-from mods.kards.code.veteran import VeteranProfile, promote
+from mods.kards.code.veteran import promote
 
 
 def countdown_decreased(card: Card, event: Event, ground: BattleGround) -> bool:
@@ -59,16 +60,16 @@ BASE_PROCEDURES = [
     Procedure(EventType.COUNTDOWN, countdown_finished, become_veteran),
 ]
 
-VETERAN = VeteranProfile(
-    at=3,
-    df=6,
-    operation_cost=1,
-    art="216th_guards_vet.png",
-    text="升为老兵时，使其他友方单位和友方总部获得 +3 防御力。",
-    keywords=["guard"],
-    base_procedures=BASE_PROCEDURES,
-    on_promote=veteran_enter_action,
-)
+VETERAN: VeteranProfile = {
+    "at": 3,
+    "df": 6,
+    "operation_cost": 1,
+    "art": "216th_guards_vet.png",
+    "text": "升为老兵时，使其他友方单位和友方总部获得 +3 防御力。",
+    "keywords": ["guard"],
+    "base_procedures": BASE_PROCEDURES,
+    "on_promote": veteran_enter_action,
+}
 
 CARD_DATA = CardData(
     type=CardType.INFANTRY,
