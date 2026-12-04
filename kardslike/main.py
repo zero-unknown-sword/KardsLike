@@ -1736,6 +1736,11 @@ def _empty_tags() -> list[str]:
     return []
 
 
+def _empty_addition() -> dict[str, Any]:
+    """返回空附加数据字典"""
+    return {}
+
+
 class ModInfo(TypedDict):
     """
     mod 元信息, 对应 info.json
@@ -1806,7 +1811,7 @@ class CardData:
     procedures: list[Procedure] = field(default_factory=_empty_procedures)
     tags: list[str] = field(default_factory=_empty_tags)
     sub_type: str = ""
-    addition: dict[str, Any] = field(default_factory=dict)
+    addition: dict[str, Any] = field(default_factory=_empty_addition)
 
     def __post_init__(self) -> None:
         """把注册关键词统一为 Keyword 实例, 并提取数值/流亡目标"""
