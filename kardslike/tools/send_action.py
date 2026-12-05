@@ -5,6 +5,8 @@
     python kardslike/tools/send_action.py attack 0 hq
     python kardslike/tools/send_action.py attack 0 front 0
     python kardslike/tools/send_action.py attack 0 support 1 --line front
+    python kardslike/tools/send_action.py move 0 front
+    python kardslike/tools/send_action.py move 0 support --line front
     python kardslike/tools/send_action.py end
     python kardslike/tools/send_action.py json '{"type":"end"}'
 """
@@ -56,6 +58,10 @@ def main() -> int:
     attack.add_argument("target", choices=("hq", "support", "front"))
     attack.add_argument("target_index", type=int, nargs="?")
     attack.add_argument("--line", choices=("support", "front"), default="support")
+    move = sub.add_parser("move")
+    move.add_argument("index", type=int)
+    move.add_argument("to", choices=("support", "front"))
+    move.add_argument("--line", choices=("support", "front"), default="support")
     sub.add_parser("end")
     json_cmd = sub.add_parser("json")
     json_cmd.add_argument("payload")
@@ -72,6 +78,13 @@ def main() -> int:
         }
         if args.target_index is not None:
             action["target_index"] = args.target_index
+    elif args.command == "move":
+        action = {
+            "type": "move",
+            "index": args.index,
+            "line": args.line,
+            "to": args.to,
+        }
     elif args.command == "end":
         action = {"type": "end"}
     else:

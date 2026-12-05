@@ -42,6 +42,8 @@ $env:KARDSLIKE_CHAT_AI = "1"
 .\.venv\Scripts\python.exe kardslike\tools\send_action.py attack 0 hq
 .\.venv\Scripts\python.exe kardslike\tools\send_action.py attack 0 front 0
 .\.venv\Scripts\python.exe kardslike\tools\send_action.py attack 0 support 0
+.\.venv\Scripts\python.exe kardslike\tools\send_action.py move 0 front
+.\.venv\Scripts\python.exe kardslike\tools\send_action.py move 0 support --line front
 .\.venv\Scripts\python.exe kardslike\tools\send_action.py end
 ```
 
@@ -75,7 +77,8 @@ GAME_OVER
 
 - 优先斩杀：能打总部的空军/炮兵先算总伤害，达到敌方 HQ DF 就优先打脸
 - 支援线满 4 个单位时不要再出单位，改用指令或攻击
-- 步兵/坦克只有在前线才能打总部；支援线地面单位打不到总部
+- 步兵/坦克只有在前线才能打总部；支援线的地面单位要先 `move N front` 再攻击
+- 步兵/坦克在支援线只能打敌方前线，前线才能打敌方支援线与总部
 - 守护会挡总部；有守护时优先解守护
 - 烟幕单位不能被普通攻击选中
 - 闪击单位当回合可以行动

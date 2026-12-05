@@ -6103,6 +6103,26 @@ class AIController:
                     target = pool[target_index]
             if target is not None and ground.attack_unit(opponent, attacker, target):
                 return
+        if action.get("type") == "move":
+            try:
+                unit_index = int(action.get("index", -1))
+            except (TypeError, ValueError):
+                unit_index = -1
+            source_name = str(action.get("line", "support"))
+            target_name = str(action.get("to", "front"))
+            if source_name == "front":
+                if ground.front_line.owner is not opponent:
+                    ground.end_turn()
+                    return
+                units = ground.front_line.units
+            else:
+                units = support.units
+            if not 0 <= unit_index < len(units):
+                ground.end_turn()
+                return
+            target_line = ground.front_line if target_name == "front" else support
+            if ground.move_unit(opponent, units[unit_index], target_line):
+                return
         ground.end_turn()
 
     def step(self, ground: CombatGround) -> None:
