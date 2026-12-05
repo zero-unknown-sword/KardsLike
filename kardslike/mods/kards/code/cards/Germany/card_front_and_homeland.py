@@ -23,7 +23,7 @@ from main import (
 
 
 def _front_and_homeland(ground: CombatGround) -> None:
-    """第四回合开始：若还在卡组，抽取；然后让卡组奇数费德国牌 -1K。"""
+    """第 4 个友方回合开始：若还在卡组，抽取；然后让卡组奇数费德国牌 -1K。"""
     player = ground.turn_owner
     if ground.turns_taken[player] != 4:
         return
@@ -34,7 +34,8 @@ def _front_and_homeland(ground: CombatGround) -> None:
     )
     if target is None:
         return
-    ground.move_to_hand(target, player)
+    # 走抽牌接口, 让 DRAW 事件(抽牌动画与抽牌触发效果)正常生效
+    ground.draw_from_deck(player, target, target)
 
 
 TURN_START_HOOKS.append(_front_and_homeland)

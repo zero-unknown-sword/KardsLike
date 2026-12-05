@@ -58,7 +58,7 @@ def action(card: Card, event: Event, ground: CombatGround) -> None:
     replacement.owner = victim
     replacement.controller = victim
     replacement.zone = Zone.HAND
-    replacement.revealed = False
+    replacement.revealed = True
     if order in hand:
         # 原地转换: 手牌位置不变, 被反制的指令不再进弃牌堆
         hand[hand.index(order)] = replacement
