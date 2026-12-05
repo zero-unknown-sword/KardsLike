@@ -5334,11 +5334,20 @@ RARITY_COPY_LIMITS: dict[str, int] = {
 """稀有度对应的单卡携带上限(金/银/铜/铁)"""
 
 
+DECK_COUNTRY_HOOKS: list[Callable[[CardData | Card, Country, Country], Country | None]] = []
+"""卡组构筑国籍钩子
+
+用于流亡等改变构筑国籍的机制: 每个钩子返回卡牌在构筑中的国家,
+返回 None 表示不处理, 交给下一个钩子或原国家。
+"""
+
+
 def deck_country(card: CardData | Card, main: Country, ally: Country) -> Country:
     """
     返回卡牌在卡组构筑中的国家
 
-    流亡卡: 原国家不是主/盟国时, 按流亡目标国家计算
+    先按注册顺序询问构筑国籍钩子(流亡等), 没有钩子处理时使用卡牌原国家。
+    只影响卡池筛选与合法性校验, 不会阻止已存在的非法卡组开局。
 
     Args:
         card: 卡牌或卡牌数据
@@ -5348,8 +5357,10 @@ def deck_country(card: CardData | Card, main: Country, ally: Country) -> Country
     Returns:
         构筑国家
     """
-    if card.exile_to is not None and card.country not in (main, ally):
-        return card.exile_to
+    for hook in DECK_COUNTRY_HOOKS:
+        country = hook(card, main, ally)
+        if country is not None:
+            return country
     return card.country
 
 
