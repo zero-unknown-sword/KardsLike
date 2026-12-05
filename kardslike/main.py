@@ -179,6 +179,7 @@ class CardType(StrEnum):
     卡牌类型
 
     单位不是单独的类型, 而是步兵/坦克/战斗机/轰炸机/火炮五种类型的统称
+    总部是特殊的卡牌类型: 有防御力、可被攻击, 但不属于单位
 
     Attributes:
         INFANTRY: 步兵
@@ -5545,19 +5546,13 @@ def make_deck(
     Returns:
         卡组
     """
-    hq = Card(
-        type=CardType.HQ,
-        cost=0,
-        name="HQ",
-        country=country or Country.NEUTRAL,
-        at=0,
-        df=20,
-        display_name="总部",
-    )
+    hq = cards.create("kards:card_hq")
+    hq.country = country or Country.NEUTRAL
     hq.owner = owner
     hq.controller = owner
     hq.initial_df = 20
     hq.max_df = 20
+    hq.df = 20
     deck_cards = [cards.create(pool[i % len(pool)]) for i in range(Deck.SIZE)]
     for card in deck_cards:
         card.owner = owner
