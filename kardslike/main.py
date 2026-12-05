@@ -1051,6 +1051,8 @@ class Card:
         self.tags: set[str] = set(tags) if tags is not None else set()
         self.base_tags: set[str] = set(self.tags)
         self.revealed: bool = False
+        self.counter_active: bool = False
+        """反制是否已激活, 激活后仍留在手牌"""
         self.initial_at: int = at
         self.initial_df: int = df
         self.initial_operation_cost: int = operation_cost
@@ -4121,6 +4123,11 @@ class CombatGround:
             player: 玩家
             cards: 选中的手牌
         """
+        positions: list[int] = [
+            self.hands[player].cards.index(card)
+            for card in cards
+            if card in self.hands[player].cards
+        ]
         for card in cards:
             if card in self.hands[player].cards:
                 self.hands[player].remove(card)
@@ -4140,13 +4147,24 @@ class CombatGround:
             )
         if cards:
             count = len(cards)
+            slots = sorted(positions)
             self.schedule_action(560, lambda: self.shuffle_deck(player))
 
             special_source = self.special_source(player)
 
             def draw_replacement() -> None:
+                fresh: list[Card] = []
                 for _ in range(count):
-                    self.draw(player, special_source)
+                    drawn = self.draw(player, special_source)
+                    if drawn is not None:
+                        fresh.append(drawn)
+                # 新牌放回原来的槽位, 未调度的手牌位置保持不变
+                hand = self.hands[player].cards
+                for card in fresh:
+                    if card in hand:
+                        hand.remove(card)
+                for index, card in zip(slots, fresh):
+                    hand.insert(min(index, len(hand)), card)
 
             self.schedule_action(1200, draw_replacement)
 
@@ -4317,7 +4335,7 @@ class CombatGround:
             return "该卡不是反制"
         if card not in self.hands[player].cards:
             return "该卡不在你的手中"
-        if card in self.counters[player]:
+        if card.counter_active:
             return "该反制已经激活"
         if len(self.counters[player]) >= COUNTER_LIMIT:
             return "反制区已满"
@@ -4328,7 +4346,9 @@ class CombatGround:
 
     def activate_counter(self, player: Player, card: Card) -> bool:
         """
-        激活一张反制, 扣除指挥点并放入反制区
+        激活一张反制, 扣除指挥点并进入激活状态
+
+        反制激活后仍留在手牌, 只是标记为已激活。
 
         Args:
             player: 激活方
@@ -4340,11 +4360,10 @@ class CombatGround:
         if self.counter_block_reason(player, card):
             return False
         self.kredits[player].spend(card.effective_cost)
-        self.hands[player].remove(card)
         card.owner = player
         card.controller = player
-        card.zone = Zone.COUNTER
-        card.revealed = False
+        card.zone = Zone.HAND
+        card.counter_active = True
         self.counters[player].append(card)
         logger.debug("反制激活: player=%s card=%s", player, card.card_id)
         self.notice = f"反制激活：{card.display_name or card.name}"
@@ -4353,9 +4372,9 @@ class CombatGround:
 
     def cancel_counter(self, player: Player, card: Card, refund: bool = True) -> bool:
         """
-        取消一张已激活的反制, 收回手牌并按需退还指挥点
+        取消一张已激活的反制, 解除激活状态并按需退还指挥点
 
-        只能在反制所有者的回合内取消。
+        反制一直留在手牌, 取消只是清除激活标记, 因此只能在反制所有者的回合内取消。
 
         Args:
             player: 反制所有者
@@ -4371,11 +4390,9 @@ class CombatGround:
             return False
         self.counters[player].remove(card)
         cost = card.effective_cost
+        card.counter_active = False
         card.owner = player
         card.controller = player
-        card.zone = Zone.HAND
-        if not self.hands[player].add(card):
-            self.discard_card(player, card)
         if refund:
             self.kredits[player].credits = min(
                 self.kredits[player].credits + cost,
@@ -4445,6 +4462,7 @@ class CombatGround:
         """
         if card in self.counters[owner]:
             self.counters[owner].remove(card)
+        card.counter_active = False
         target = event.dict.get("card")
         self.discard_card(owner, card)
         self.notice = f"反制触发：{card.display_name or card.name}"
@@ -4459,13 +4477,15 @@ class CombatGround:
 
     def discard_countered_order(self, player: Player, card: Card) -> None:
         """
-        处理被反制的指令: 不再结算效果, 进入弃牌堆
+        处理被反制的指令: 不再结算效果
+
+        指令可能已被反制效果转换走(zone 变为 REMOVED), 此时不再进弃牌堆。
 
         Args:
             player: 指令使用方
             card: 被反制的指令
         """
-        if card.zone is Zone.DISCARD:
+        if card.zone in (Zone.DISCARD, Zone.REMOVED):
             return
         self.discard_card(player, card)
 
@@ -6303,7 +6323,6 @@ class CombatUI:
         self.selection_token: int = 0
         self.confirm_rect: pygame.Rect | None = None
         self.choice_rects: list[tuple[pygame.Rect, Card]] = []
-        self.counter_rects: list[tuple[pygame.Rect, Card]] = []
         self.choice_start: int = 0
         self.choice_token: int = 0
         self.choose_rects: list[tuple[pygame.Rect, ChooseOption]] = []
@@ -7368,8 +7387,8 @@ class CombatUI:
             rect: 卡牌矩形
         """
         # 费用: DIY 500x702 坐标 left 17, top 3
-        # 反制只改费用区域: 底色变黄, 数字变白
-        is_counter = card.type is CardType.COUNTERMEASURE
+        # 反制只在激活状态下改费用区域: 底色变黄, 数字变白
+        is_counter = card.counter_active
         cost_bg = (214, 174, 52) if is_counter else (49, 51, 46)
         cost_color = (255, 255, 255) if is_counter else (191, 198, 179)
         self._cover(screen, rect, 0.015, 0.015, 0.100, 0.115, cost_bg)
@@ -7645,7 +7664,6 @@ class CombatUI:
         self._draw_bullets(screen)
         self._draw_attack_fx(screen)
         self._draw_decks(screen, ground)
-        self._draw_counters(screen, ground)
         self._draw_draw_anims(screen, ground)
         self._draw_return_anims(screen, ground)
         self._draw_discard_anims(screen)
@@ -8464,35 +8482,6 @@ class CombatUI:
             if request is not None and card in self.selection_cards:
                 self._draw_selection_stamp(screen, visual_rect)
 
-    def _draw_counters(self, screen: Surface, ground: CombatGround) -> None:
-        """
-        绘制己方已激活的反制, 点击可取消
-
-        Args:
-            screen: 屏幕 Surface
-            ground: 战斗全局参数
-        """
-        self.counter_rects = []
-        counters = ground.counters[Player.A]
-        if not counters:
-            return
-        height = max(34, int(self.card_h * 0.5))
-        width = max(24, int(height * 500 / 702))
-        gap = max(6, width // 5)
-        x = self.margin
-        y = self.screen_size[1] - height - max(4, int(self.screen_size[1] * 0.006))
-        title_y = y - max(16, int(self.small_font.get_height() * 1.1))
-        self._text(screen, "反制激活（点击取消）", (x, title_y), (235, 205, 110), self.small_font)
-        for card in counters:
-            rect = pygame.Rect(x, y, width, height)
-            art = self._card_art(card) or self.face
-            if art.get_size() != (width, height):
-                art = pygame.transform.smoothscale(art, (width, height))
-            screen.blit(art, rect)
-            pygame.draw.rect(screen, (235, 205, 110), rect, 2, border_radius=3)
-            self.counter_rects.append((rect, card))
-            x += width + gap
-
     def _draw_status(self, screen: Surface, ground: CombatGround) -> None:
         """绘制双方指挥点、提示与结束回合按钮"""
         panel_x = self.margin
@@ -9137,14 +9126,6 @@ class CombatUI:
         if self.end_button.rect.collidepoint(pos):
             self._end_turn()
             return
-        for rect, counter in self.counter_rects:
-            if not rect.collidepoint(pos):
-                continue
-            if ground.cancel_counter(Player.A, counter):
-                self.message = "反制已取消"
-            elif ground.turn_owner is not Player.A:
-                self.message = "对方回合无法取消反制"
-            return
         if ground.turn_owner is not Player.A:
             return
         own_hand = ground.hands[Player.A].cards
@@ -9344,6 +9325,13 @@ class CombatUI:
             front_area = self._line_area(screen, self.front_y)
 
             if from_hand:
+                if card.counter_active:
+                    if ground.cancel_counter(Player.A, card):
+                        self.message = "反制已取消"
+                    else:
+                        self.message = "对方回合无法取消反制"
+                    self._clear_drag()
+                    return
                 if card.type is CardType.ORDER or card.type is CardType.COUNTERMEASURE:
                     if pos[1] < self.own_hand_y:
                         origin = self.drag_origin or pygame.Rect(0, 0, self.card_w, self.card_h)

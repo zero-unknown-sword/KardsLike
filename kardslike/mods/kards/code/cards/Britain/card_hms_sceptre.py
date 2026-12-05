@@ -49,15 +49,31 @@ def action(card: Card, event: Event, ground: CombatGround) -> None:
     """
     event.dict["countered"] = True
     victim = event.player
-    plan = cards.get("kards:card_plan")
-    if plan is None:
+    order = event.card
+    plan_data = cards.get("kards:card_plan")
+    if plan_data is None:
         return
-    replacement = cards.create(plan.card_id)
+    hand = ground.hands[victim].cards
+    replacement = cards.create(plan_data.card_id)
     replacement.owner = victim
     replacement.controller = victim
     replacement.zone = Zone.HAND
-    if not ground.hands[victim].add(replacement):
+    replacement.revealed = False
+    if order in hand:
+        # 原地转换: 手牌位置不变, 被反制的指令不再进弃牌堆
+        hand[hand.index(order)] = replacement
+        order.zone = Zone.REMOVED
+    elif not ground.hands[victim].add(replacement):
         ground.discard_card(victim, replacement)
+    ground.emit(
+        Event(
+            EventType.CONVERT,
+            card=replacement,
+            target=order,
+            source=card,
+            player=victim,
+        )
+    )
 
 
 CARD_DATA = CardData(

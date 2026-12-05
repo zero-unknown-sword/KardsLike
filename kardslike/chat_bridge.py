@@ -83,6 +83,7 @@ def publish_state(ground: "CombatGround", player: "Player") -> Path:
                 "targeted": card.targeted,
             }
             for index, card in enumerate(ground.hands[player].cards)
+            if not card.counter_active
         ],
         "support": [
             _unit_data(ground, unit, index) for index, unit in enumerate(support.units)
