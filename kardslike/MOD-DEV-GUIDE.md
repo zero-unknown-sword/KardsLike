@@ -189,6 +189,7 @@ Procedure(
     target_valid=None,
     any_zone=False,
     history=None,
+    history_detail="",
 )
 ```
 
@@ -198,6 +199,7 @@ Procedure(
 - `target_valid`: 指向目标合法性判断
 - `any_zone`: 允许在卡组/手牌响应
 - `history`: 执行器声明写入历史时的操作类型 (move/use/trigger/attack/damage); `None` 表示不记录
+- `history_detail`: 写入历史时附带的说明文本, 例如 "行动花费 -1"
 
 默认情况下只有场上的卡牌响应事件
 

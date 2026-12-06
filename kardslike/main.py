@@ -804,6 +804,7 @@ class Procedure:
         target_valid: Callable[["Card", "Player", "CombatGround"], bool] | None = None,
         any_zone: bool = False,
         history: str | None = None,
+        history_detail: str = "",
     ) -> None:
         """
         __init__
@@ -817,6 +818,7 @@ class Procedure:
             target_valid: 指向目标合法性判断, 为 None 表示不需要指向
             any_zone: 是否允许在卡组/手牌中响应; 默认只允许在场上
             history: 执行器声明写入历史时的操作类型, None 表示不记录
+            history_detail: 写入历史时附带的说明文本
         """
         self.target_valid: Callable[["Card", "Player", "CombatGround"], bool] | None = target_valid
         """指向目标合法性判断"""
@@ -824,6 +826,8 @@ class Procedure:
         """是否允许在卡组/手牌中响应"""
         self.history: str | None = history
         """执行器声明写入历史时的操作类型, None 表示不记录"""
+        self.history_detail: str = history_detail
+        """写入历史时附带的说明文本"""
         self.trigger_keyword: str | None = None
         """触发器对应的关键词 id, 直接写事件时为 None"""
         if isinstance(trigger, Keyword):
@@ -882,7 +886,12 @@ class Procedure:
                 return
         if self.condition(card, event, ground):
             if self.history is not None:
-                ground.record_history(self.history, [card], card.controller)
+                ground.record_history(
+                    self.history,
+                    [card],
+                    card.controller,
+                    detail=self.history_detail,
+                )
             self.action(card, event, ground)
 
 
@@ -2846,8 +2855,19 @@ class CombatGround:
             player: 操作方, 缺省取第一张卡的控制器
             detail: 附加说明
         """
-        chain = [card for card in cards]
+        chain = [card for card in cards if isinstance(card, Card)]
         if not chain:
+            return
+        previous = self.history[-1] if self.history else None
+        if (
+            previous is not None
+            and kind == "trigger"
+            and previous.kind == kind
+            and previous.cards == chain
+            and (detail or previous.detail)
+        ):
+            if detail:
+                previous.detail = detail
             return
         owner = player if player is not None else chain[0].controller
         entry = HistoryAction(
@@ -8761,6 +8781,9 @@ class CombatUI:
                 [(x, cy - 6), (x + 6, cy), (x, cy + 6), (x - 6, cy)],
                 2,
             )
+        if entry.detail and entry.kind != "damage":
+            surface = self.small_font.render(entry.detail, True, (240, 200, 120))
+            screen.blit(surface, surface.get_rect(midleft=(x + 12, cy)))
 
     def _history_card_hidden(self, card: Card) -> bool:
         """
