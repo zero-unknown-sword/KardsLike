@@ -34,10 +34,12 @@ def action(card: Card, event: Event, ground: CombatGround) -> None:
     """召集最后被消灭的友方陆军"""
     player = card.controller
     last = ground.last_destroyed_ground[player]
-    if last is None:
+    if last is None or not last.card_id or not cards.has(last.card_id):
         return
     token = cards.create(last.card_id)
-    ground.add_unit(player, token)
+    if not ground.add_unit(player, token):
+        ground.move_to_hand(token, player)
+        ground.notice = "支援阵线已满，召集的单位进入手牌"
 
 
 CARD_DATA = CardData(

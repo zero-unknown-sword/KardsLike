@@ -2151,6 +2151,38 @@ class ShadowTimer:
     action: Callable[[], None]
 
 
+@dataclass
+class HistoryAction:
+    """
+    一次战场操作的历史记录
+
+    Attributes:
+        kind: 操作类型, move/use/trigger/attack/damage
+        player: 操作方
+        cards: 操作链上的主要卡牌, 第一张是主体
+        turn: 发生时的回合序号
+        detail: 附加说明, 例如伤害数值
+    """
+    kind: str
+    player: Player
+    cards: list["Card"]
+    turn: int
+    detail: str = ""
+
+
+HISTORY_ROOT_KINDS: dict[int, str] = {
+    int(EventType.MOVE): "move",
+    int(EventType.USE): "use",
+    int(EventType.ATTACK): "attack",
+    int(EventType.DAMAGED): "damage",
+    int(EventType.ENTER): "trigger",
+    int(EventType.LEAVE): "trigger",
+    int(EventType.COUNTDOWN): "trigger",
+    int(EventType.DISCARD): "trigger",
+}
+"""会作为操作链起点记录下来的事件类型, 光环类 LOOP 不记录"""
+
+
 DEPLOY_FALLBACK_HOOKS: list[Callable[["CombatGround", Player, Card], None]] = []
 """部署兜底流程钩子, 在部署效果之后、ENTER 之前按注册顺序执行"""
 
@@ -2293,6 +2325,12 @@ class CombatGround:
             Player.B: None,
         }
         """每方最后被消灭的陆军单位"""
+        self.history: list[HistoryAction] = []
+        """战斗操作历史, 按发生顺序排列"""
+        self._history_context: HistoryAction | None = None
+        """当前正在累积的操作链"""
+        self._emit_depth: int = 0
+        """事件广播嵌套深度, 用于区分根操作与派生操作"""
         deck_a.hq.line = self.support_lines[Player.A]
         deck_b.hq.line = self.support_lines[Player.B]
 
@@ -2322,6 +2360,8 @@ class CombatGround:
 
     def start(self) -> None:
         """开始战斗, 洗牌发牌, 初始化先手指挥点并发出 COMBAT_START 事件"""
+        self.history.clear()
+        self._history_context = None
         random.shuffle(self.decks[Player.A].cards)
         random.shuffle(self.decks[Player.B].cards)
         self.deal_initial_hands()
@@ -2649,10 +2689,14 @@ class CombatGround:
         """
         把单位送入弃牌堆, 卡牌对象本身不变
 
+        同一个单位重复调用只会结算一次。
+
         Args:
             card: 被消灭的单位
             source: 伤害来源
         """
+        if card.zone is not Zone.BOARD:
+            return
         if source.type is CardType.ORDER:
             source = self.hqs[source.controller]
         if card.line is not None:
@@ -2752,29 +2796,93 @@ class CombatGround:
         """
         先执行全局钩子, 再向场上所有单位广播事件
 
+        同时维护操作历史: 根操作开一条链, 派生操作把卡牌追加到当前链。
+
         Args:
             event: 事件
             extra_cards: 不在手牌/卡组/场上但仍需接收事件的卡牌
         """
-        for handler in self.hooks.get(event.type, []):
-            handler(event, self)
-        seen: set[int] = set()
-        for line in (self.support_lines[Player.A], self.support_lines[Player.B], self.front_line):
-            for unit in list(line.units):
-                seen.add(id(unit))
-                unit.update(event, self)
-        # 手牌与卡组也会收到事件; 默认由 Procedure 的场上条件过滤
-        for player in (Player.A, Player.B):
-            for card in list(self.hands[player].cards) + list(self.decks[player].cards):
+        self._emit_depth += 1
+        try:
+            self._record_history(event)
+            for handler in self.hooks.get(event.type, []):
+                handler(event, self)
+            seen: set[int] = set()
+            for line in (self.support_lines[Player.A], self.support_lines[Player.B], self.front_line):
+                for unit in list(line.units):
+                    seen.add(id(unit))
+                    unit.update(event, self)
+            # 手牌与卡组也会收到事件; 默认由 Procedure 的场上条件过滤
+            for player in (Player.A, Player.B):
+                for card in list(self.hands[player].cards) + list(self.decks[player].cards):
+                    if id(card) in seen:
+                        continue
+                    seen.add(id(card))
+                    card.update(event, self)
+            for card in extra_cards or []:
                 if id(card) in seen:
                     continue
                 seen.add(id(card))
                 card.update(event, self)
-        for card in extra_cards or []:
-            if id(card) in seen:
-                continue
-            seen.add(id(card))
-            card.update(event, self)
+        finally:
+            self._emit_depth -= 1
+            if self._emit_depth <= 0:
+                self._history_context = None
+
+    def _record_history(self, event: Event) -> None:
+        """
+        根据事件生成或补充操作历史
+
+        Args:
+            event: 正在广播的事件
+        """
+        if event.type == EventType.LOOP:
+            return
+        card = event.dict.get("card")
+        kind = HISTORY_ROOT_KINDS.get(int(event.type))
+        if self._emit_depth <= 1 and kind is not None:
+            target = event.dict.get("target")
+            chain: list[Card] = []
+            if kind == "damage":
+                source_card = event.dict.get("source")
+                if isinstance(source_card, Card):
+                    chain.append(source_card)
+            if isinstance(card, Card):
+                chain.append(card)
+            if isinstance(target, Card) and target not in chain:
+                chain.append(target)
+            if not chain:
+                return
+            player = event.dict.get("player")
+            if not isinstance(player, Player):
+                player = card.controller if isinstance(card, Card) else self.turn_owner
+            detail = ""
+            if kind == "damage":
+                amount = event.dict.get("amount")
+                if isinstance(amount, int):
+                    detail = f"{amount} 点伤害"
+            self._history_context = HistoryAction(
+                kind=kind,
+                player=player,
+                cards=chain,
+                turn=self.turn_count,
+                detail=detail,
+            )
+            self.history.append(self._history_context)
+            return
+        context = self._history_context
+        if context is None:
+            return
+        if event.type in (EventType.USE, EventType.CONVERT):
+            if isinstance(card, Card) and card not in context.cards:
+                context.cards.append(card)
+        elif event.type == EventType.DAMAGED:
+            amount = event.dict.get("amount")
+            if isinstance(amount, int):
+                context.detail = f"{amount} 点伤害"
+            target = event.dict.get("target")
+            if isinstance(target, Card) and target not in context.cards:
+                context.cards.append(target)
 
     def update(self, dt: int) -> None:
         """
@@ -6329,6 +6437,13 @@ class CombatUI:
         self.choose_start: int = 0
         self.choose_token: int = 0
         self.message: str = ""
+        self.history_open: bool = False
+        self.history_button_rect: pygame.Rect | None = None
+        self.history_panel_rect: pygame.Rect | None = None
+        self.history_rows: list[tuple[pygame.Rect, HistoryAction]] = []
+        self.history_hover: HistoryAction | None = None
+        self.history_hover_card: Card | None = None
+        self.history_consumed: bool = False
         self.order_anims: list[tuple[Surface, pygame.Rect, int]] = []
         self.ai_timer: int = 0
         self.ai_controller: AIController = AIController()
@@ -6884,6 +6999,12 @@ class CombatUI:
         self.own_hand_y = int(height * 0.708)
         self.status_y = int(height * 0.900)
         self.margin = max(12, int(width * 0.021))
+        # 左侧历史记录按钮与展开面板
+        button_h = max(64, int(height * 0.11))
+        self.history_button_rect = pygame.Rect(
+            4, height // 2 - button_h // 2, max(22, int(width * 0.016)), button_h
+        )
+        self.history_panel_rect = pygame.Rect(0, 0, int(width * 0.42), height)
         self.face = pygame.transform.smoothscale(self.raw_face, (self.card_w, self.card_h))
         self.back_small = pygame.transform.smoothscale(self.raw_back, (self.opp_hand_w, self.opp_hand_h))
         self.deck_back = pygame.transform.smoothscale(self.raw_back, (self.card_w, self.card_h))
@@ -7673,6 +7794,9 @@ class CombatUI:
         self._draw_selection(screen, ground)
         self._draw_choose(screen, ground)
         self._draw_choice(screen, ground)
+        self._draw_history_button(screen)
+        if self.history_open:
+            self._draw_history_panel(screen, ground)
         if ground.winner is not None:
             self._draw_winner(screen, ground)
         self._apply_shake(screen)
@@ -8482,6 +8606,154 @@ class CombatUI:
             if request is not None and card in self.selection_cards:
                 self._draw_selection_stamp(screen, visual_rect)
 
+    def _draw_history_button(self, screen: Surface) -> None:
+        """
+        绘制左侧历史记录按钮
+
+        Args:
+            screen: 屏幕 Surface
+        """
+        rect = self.history_button_rect
+        if rect is None:
+            return
+        hover = rect.collidepoint(pygame.mouse.get_pos())
+        color = (70, 78, 66) if self.history_open or hover else (40, 44, 40)
+        pygame.draw.rect(screen, color, rect, border_radius=4)
+        pygame.draw.rect(screen, (200, 190, 150), rect, 2, border_radius=4)
+        for i in range(3):
+            y = rect.centery - 12 + i * 12
+            pygame.draw.line(screen, (235, 225, 190), (rect.x + 6, y), (rect.right - 6, y), 3)
+
+    def _draw_history_icon(
+        self,
+        screen: Surface,
+        entry: HistoryAction,
+        x: int,
+        cy: int,
+    ) -> None:
+        """
+        绘制操作链类型图标
+
+        Args:
+            screen: 屏幕 Surface
+            entry: 历史记录
+            x: 图标中心横坐标
+            cy: 图标中心纵坐标
+        """
+        color = (235, 205, 110)
+        if entry.kind == "move":
+            pygame.draw.line(screen, color, (x, cy + 6), (x, cy - 6), 3)
+            pygame.draw.polygon(
+                screen, color, [(x - 5, cy - 3), (x + 5, cy - 3), (x, cy - 10)]
+            )
+        elif entry.kind == "attack":
+            pygame.draw.line(screen, color, (x - 6, cy), (x + 6, cy), 3)
+            pygame.draw.polygon(
+                screen, color, [(x + 3, cy - 5), (x + 3, cy + 5), (x + 10, cy)]
+            )
+        elif entry.kind == "damage":
+            surface = self.small_font.render(entry.detail or "伤害", True, (240, 140, 120))
+            screen.blit(surface, surface.get_rect(midleft=(x - 4, cy)))
+        elif entry.kind == "trigger":
+            pygame.draw.polygon(
+                screen,
+                color,
+                [(x, cy - 6), (x + 6, cy), (x, cy + 6), (x - 6, cy)],
+                2,
+            )
+
+    def _draw_history_panel(self, screen: Surface, ground: CombatGround) -> None:
+        """
+        绘制左侧战场历史面板
+
+        Args:
+            screen: 屏幕 Surface
+            ground: 战斗全局参数
+        """
+        panel = self.history_panel_rect
+        if panel is None:
+            return
+        overlay = pygame.Surface(panel.size, pygame.SRCALPHA)
+        overlay.fill((10, 12, 10, 232))
+        screen.blit(overlay, panel.topleft)
+        pygame.draw.rect(screen, (200, 190, 150), panel, 2)
+        title = f"战场历史（{len(ground.history)} 条，点击右侧退出）"
+        self._text(screen, title, (panel.x + 12, panel.y + 8), (235, 225, 190), self.small_font)
+        self.history_rows = []
+        self.history_hover = None
+        self.history_hover_card = None
+        if not ground.history:
+            self._text(screen, "暂无记录", (panel.x + 12, panel.y + 40), (170, 170, 170), self.small_font)
+            return
+        thumb_h = max(36, int(self.card_h * 0.32))
+        thumb_w = max(26, int(thumb_h * 500 / 702))
+        row_h = thumb_h + 10
+        list_w = int(panel.width * 0.62)
+        x0 = panel.x + 34
+        y = panel.y + 34
+        mouse = pygame.mouse.get_pos()
+        for entry in reversed(ground.history):
+            if y + row_h > panel.bottom - 8:
+                break
+            row_rect = pygame.Rect(panel.x + 6, y - 2, list_w, row_h)
+            hover_row = row_rect.collidepoint(mouse)
+            if hover_row:
+                pygame.draw.rect(screen, (45, 52, 44), row_rect, border_radius=3)
+                self.history_hover = entry
+                self.history_hover_card = entry.cards[0]
+            pygame.draw.polygon(
+                screen,
+                (235, 205, 110),
+                [
+                    (panel.x + 12, y + row_h // 2 - 8),
+                    (panel.x + 12, y + row_h // 2 + 8),
+                    (panel.x + 26, y + row_h // 2),
+                ],
+            )
+            cx = x0
+            for card in entry.cards:
+                if cx + thumb_w > panel.x + list_w:
+                    break
+                art = self._card_art(card) or self.face
+                art = pygame.transform.smoothscale(art, (thumb_w, thumb_h))
+                rect = pygame.Rect(cx, y, thumb_w, thumb_h)
+                screen.blit(art, rect)
+                hovered = rect.collidepoint(mouse)
+                if hovered:
+                    self.history_hover_card = card
+                    self.history_hover = entry
+                pygame.draw.rect(
+                    screen,
+                    (255, 220, 120) if hovered else (170, 170, 170),
+                    rect,
+                    2 if hovered else 1,
+                    border_radius=2,
+                )
+                cx += thumb_w + 5
+            self._draw_history_icon(screen, entry, cx + 10, y + row_h // 2)
+            self.history_rows.append((row_rect, entry))
+            y += row_h
+        card = self.history_hover_card
+        if card is None:
+            return
+        preview_w = int((panel.width - list_w - 24) * 0.9)
+        if preview_w < 40:
+            return
+        preview_h = int(preview_w * 702 / 500)
+        px = panel.right - preview_w - 10
+        py = panel.y + 40
+        art = self._card_art(card) or self.face
+        art = pygame.transform.smoothscale(art, (preview_w, preview_h))
+        rect = pygame.Rect(px, py, preview_w, preview_h)
+        screen.blit(art, rect)
+        self._draw_stats_overlay(screen, card, rect)
+        pygame.draw.rect(screen, (255, 220, 120), rect, 2, border_radius=3)
+        name = card.display_name or card.name
+        self._text(screen, name, (px, rect.bottom + 8), (240, 235, 210), self.small_font)
+        text = card.text.replace("\n", " ")
+        if text:
+            self._text(screen, text, (px, rect.bottom + 30), (185, 185, 170), self.small_font)
+
     def _draw_status(self, screen: Surface, ground: CombatGround) -> None:
         """绘制双方指挥点、提示与结束回合按钮"""
         panel_x = self.margin
@@ -9070,6 +9342,15 @@ class CombatUI:
             screen: 屏幕 Surface
             ground: 战斗全局参数
         """
+        if self.history_button_rect is not None and self.history_button_rect.collidepoint(pos):
+            self.history_open = not self.history_open
+            self.history_consumed = True
+            return
+        if self.history_open:
+            self.history_consumed = True
+            if self.history_panel_rect is None or not self.history_panel_rect.collidepoint(pos):
+                self.history_open = False
+            return
         if ground.winner is not None:
             if self.continue_button.rect.collidepoint(pos):
                 self._continue_after_match()
@@ -9283,6 +9564,10 @@ class CombatUI:
             screen: 屏幕 Surface
             ground: 战斗全局参数
         """
+        if self.history_consumed:
+            self.history_consumed = False
+            self._clear_drag()
+            return
         if ground.pending_choice is not None:
             self._clear_drag()
             return
