@@ -18,10 +18,9 @@ import textwrap
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from contextlib import contextmanager
 from enum import IntEnum, StrEnum, auto
 from pathlib import Path
-from typing import TYPE_CHECKING, cast, Any, Callable, TypedDict, Final, Generator
+from typing import TYPE_CHECKING, cast, Any, Callable, TypedDict, Final
 
 import pygame
 
@@ -804,7 +803,7 @@ class Procedure:
         action: Callable[["Card", Event, "CombatGround"], None],
         target_valid: Callable[["Card", "Player", "CombatGround"], bool] | None = None,
         any_zone: bool = False,
-        record_history: bool = True,
+        history: str | None = None,
     ) -> None:
         """
         __init__
@@ -817,14 +816,14 @@ class Procedure:
             action: 执行器
             target_valid: 指向目标合法性判断, 为 None 表示不需要指向
             any_zone: 是否允许在卡组/手牌中响应; 默认只允许在场上
-            record_history: 执行器产生的操作是否写入战场历史, 光环/记账类执行器可关闭
+            history: 执行器声明写入历史时的操作类型, None 表示不记录
         """
         self.target_valid: Callable[["Card", "Player", "CombatGround"], bool] | None = target_valid
         """指向目标合法性判断"""
         self.any_zone: bool = any_zone
         """是否允许在卡组/手牌中响应"""
-        self.record_history: bool = record_history
-        """执行器产生的操作是否写入战场历史"""
+        self.history: str | None = history
+        """执行器声明写入历史时的操作类型, None 表示不记录"""
         self.trigger_keyword: str | None = None
         """触发器对应的关键词 id, 直接写事件时为 None"""
         if isinstance(trigger, Keyword):
@@ -881,13 +880,10 @@ class Procedure:
                 pass
             elif card.zone is not Zone.BOARD:
                 return
-        if self.record_history:
-            if self.condition(card, event, ground):
-                self.action(card, event, ground)
-            return
-        with ground.muted_history():
-            if self.condition(card, event, ground):
-                self.action(card, event, ground)
+        if self.condition(card, event, ground):
+            if self.history is not None:
+                ground.record_history(self.history, [card], card.controller)
+            self.action(card, event, ground)
 
 
 # ==================== 卡牌实体 ====================
@@ -2180,17 +2176,6 @@ class HistoryAction:
     detail: str = ""
 
 
-HISTORY_ROOT_KINDS: dict[int, str] = {
-    int(EventType.MOVE): "move",
-    int(EventType.USE): "use",
-    int(EventType.ATTACK): "attack",
-    int(EventType.DAMAGED): "damage",
-    int(EventType.ENTER): "trigger",
-    int(EventType.LEAVE): "trigger",
-    int(EventType.COUNTDOWN): "trigger",
-}
-"""会作为操作链起点记录下来的事件类型, 光环类 LOOP 与普通弃牌不记录"""
-
 
 DEPLOY_FALLBACK_HOOKS: list[Callable[["CombatGround", Player, Card], None]] = []
 """部署兜底流程钩子, 在部署效果之后、ENTER 之前按注册顺序执行"""
@@ -2340,8 +2325,6 @@ class CombatGround:
         """当前正在累积的操作链"""
         self._emit_depth: int = 0
         """事件广播嵌套深度, 用于区分根操作与派生操作"""
-        self._history_muted: int = 0
-        """历史记录静音深度, record_history=False 的执行器执行期间大于 0"""
         deck_a.hq.line = self.support_lines[Player.A]
         deck_b.hq.line = self.support_lines[Player.B]
 
@@ -2373,7 +2356,7 @@ class CombatGround:
         """开始战斗, 洗牌发牌, 初始化先手指挥点并发出 COMBAT_START 事件"""
         self.history.clear()
         self._history_context = None
-        self._history_muted = 0
+        self._emit_depth = 0
         random.shuffle(self.decks[Player.A].cards)
         random.shuffle(self.decks[Player.B].cards)
         self.deal_initial_hands()
@@ -2474,7 +2457,9 @@ class CombatGround:
             card.zone = Zone.HAND
             self.auto_use_card(card, player)
         else:
-            self.discard_card(player, card)
+            self.burn_card(player, card)
+        if self._emit_depth > 0:
+            self.append_history(card)
         if count_as_draw:
             self.emit(Event(EventType.DRAW, card=card, player=player, source=source))
         return card
@@ -2647,6 +2632,12 @@ class CombatGround:
             item.take_damage(actual)
             if item.is_unit:
                 item.overflow_damage = max(0, actual - df_before) if item.df <= 0 else 0
+            if kind is not DamageType.COUNTER:
+                self.record_history(
+                    "damage",
+                    [event_source, item],
+                    detail=f"{actual} 点伤害",
+                )
             self.emit(Event(EventType.DAMAGED, target=item, amount=actual, kind=kind, source=event_source))
             if item.is_unit and item.line is None and item.zone is Zone.BOARD:
                 self.kill(item, source=event_source)
@@ -2723,6 +2714,7 @@ class CombatGround:
         if card not in self.discards[player]:
             self.discards[player].append(card)
         card.zone = Zone.DISCARD
+        self.record_history("trigger", [card], player)
         leave_event = Event(
             EventType.LEAVE,
             card=card,
@@ -2752,6 +2744,8 @@ class CombatGround:
         if self.hands[player].add(card):
             card.zone = Zone.HAND
             card.revealed = False
+            if self._emit_depth > 0:
+                self.append_history(card)
             self.emit(Event(EventType.DRAW, card=card, player=player, source=source))
             return True
         self.discard_card(player, card)
@@ -2804,23 +2798,6 @@ class CombatGround:
         """
         self.hooks.setdefault(trigger_id(trigger), []).append(handler)
 
-    @contextmanager
-    def muted_history(self) -> Generator[None]:
-        """
-        在 with 块内屏蔽战场历史记录
-
-        供 `Procedure(record_history=False)` 使用: 执行器期间产生的
-        派生操作不会写入历史。
-
-        Yields:
-            无
-        """
-        self._history_muted += 1
-        try:
-            yield
-        finally:
-            self._history_muted -= 1
-
     def emit(self, event: Event, extra_cards: list[Card] | None = None) -> None:
         """
         先执行全局钩子, 再向场上所有单位广播事件
@@ -2833,7 +2810,6 @@ class CombatGround:
         """
         self._emit_depth += 1
         try:
-            self._record_history(event)
             for handler in self.hooks.get(event.type, []):
                 handler(event, self)
             seen: set[int] = set()
@@ -2858,64 +2834,46 @@ class CombatGround:
             if self._emit_depth <= 0:
                 self._history_context = None
 
-    def _record_history(self, event: Event) -> None:
+    def record_history(
+        self,
+        kind: str,
+        cards: list[Card],
+        player: Player | None = None,
+        detail: str = "",
+    ) -> None:
         """
-        根据事件生成或补充操作历史
+        由执行器显式写入一条历史记录
 
         Args:
-            event: 正在广播的事件
+            kind: 操作类型, move/use/trigger/attack/damage
+            cards: 操作链上的主要卡牌
+            player: 操作方, 缺省取第一张卡的控制器
+            detail: 附加说明
         """
-        if event.type == EventType.LOOP:
+        chain = [card for card in cards if isinstance(card, Card)]
+        if not chain:
             return
-        if self._history_muted:
-            return
-        if event.type == EventType.DAMAGED and event.dict.get("kind") is DamageType.COUNTER:
-            return
-        card = event.dict.get("card")
-        kind = HISTORY_ROOT_KINDS.get(int(event.type))
-        if self._emit_depth <= 1 and kind is not None:
-            target = event.dict.get("target")
-            chain: list[Card] = []
-            if kind == "damage":
-                source_card = event.dict.get("source")
-                if isinstance(source_card, Card):
-                    chain.append(source_card)
-            if isinstance(card, Card):
-                chain.append(card)
-            if isinstance(target, Card) and target not in chain:
-                chain.append(target)
-            if not chain:
-                return
-            player = event.dict.get("player")
-            if not isinstance(player, Player):
-                player = card.controller if isinstance(card, Card) else self.turn_owner
-            detail = ""
-            if kind == "damage":
-                amount = event.dict.get("amount")
-                if isinstance(amount, int):
-                    detail = f"{amount} 点伤害"
-            self._history_context = HistoryAction(
-                kind=kind,
-                player=player,
-                cards=chain,
-                turn=self.turn_count,
-                detail=detail,
-            )
-            self.history.append(self._history_context)
-            return
+        owner = player if player is not None else chain[0].controller
+        entry = HistoryAction(
+            kind=kind,
+            player=owner,
+            cards=chain,
+            turn=self.turn_count,
+            detail=detail,
+        )
+        self.history.append(entry)
+        self._history_context = entry
+
+    def append_history(self, card: Card) -> None:
+        """
+        把关联卡牌追加到最近一条历史记录的操作链
+
+        Args:
+            card: 追加的卡牌
+        """
         context = self._history_context
-        if context is None:
-            return
-        if event.type in (EventType.USE, EventType.CONVERT, EventType.DRAW):
-            if isinstance(card, Card) and card not in context.cards:
-                context.cards.append(card)
-        elif event.type == EventType.DAMAGED:
-            amount = event.dict.get("amount")
-            if isinstance(amount, int):
-                context.detail = f"{amount} 点伤害"
-            target = event.dict.get("target")
-            if isinstance(target, Card) and target not in context.cards:
-                context.cards.append(target)
+        if context is not None and card not in context.cards:
+            context.cards.append(card)
 
     def update(self, dt: int) -> None:
         """
@@ -3359,6 +3317,7 @@ class CombatGround:
             self.support_lines[player].add(card, index)
             card.zone = Zone.BOARD
             card.add_tag(CardTag.CANNOT_ACT_WHEN_ENTER)
+            self.record_history("use", [card], player)
             use_event = Event(
                 EventType.USE,
                 card=card,
@@ -3392,6 +3351,7 @@ class CombatGround:
                     hook(self, player, card)
                 if card.zone is not Zone.BOARD:
                     return
+                self.record_history("trigger", [card], player)
                 self.emit(enter_event)
                 if deferred:
                     effect_event = Event(
@@ -3423,6 +3383,7 @@ class CombatGround:
                 if card in self.hands[player].cards:
                     self.hands[player].remove(card)
                 self.targets = self.all_targets()
+                self.record_history("use", [card], player)
                 self.emit(
                     Event(
                         EventType.USE,
@@ -3453,6 +3414,7 @@ class CombatGround:
                 self.discard_countered_order(player, card)
                 self.check_victory()
                 return True
+            self.record_history("use", [card], player)
             use_event = Event(
                 EventType.USE,
                 card=card,
@@ -4457,7 +4419,22 @@ class CombatGround:
         if card not in self.discards[player]:
             self.discards[player].append(card)
         card.zone = Zone.DISCARD
+        self.record_history("trigger", [card], player)
         self.emit(Event(EventType.DISCARD, card=card, player=player))
+
+    def burn_card(self, player: Player, card: Card) -> None:
+        """
+        爆牌: 手牌满时抽到的牌直接进弃牌堆, 不触发弃牌事件也不记录历史
+
+        Args:
+            player: 所属玩家
+            card: 被爆掉的卡牌
+        """
+        if card in self.hands[player].cards:
+            self.hands[player].remove(card)
+        if card not in self.discards[player]:
+            self.discards[player].append(card)
+        card.zone = Zone.DISCARD
 
     def counter_block_reason(self, player: Player, card: Card) -> str:
         """
@@ -4506,6 +4483,7 @@ class CombatGround:
         card.zone = Zone.HAND
         card.counter_active = True
         self.counters[player].append(card)
+        self.record_history("use", [card], player)
         logger.debug("反制激活: player=%s card=%s", player, card.card_id)
         self.notice = f"反制激活：{card.display_name or card.name}"
         self.emit(Event(EventType.COUNTER_ACTIVATE, card=card, player=player))
@@ -4938,6 +4916,7 @@ class CombatGround:
         self.kredits[player].spend(card.operation_cost)
         card.moved_turn = self.turn_count
         card.add_tag(CardTag.MOVED)
+        self.record_history("move", [card], player)
         self.emit(Event(EventType.MOVE, card=card, player=player, line=line))
         return True
 
@@ -4979,6 +4958,7 @@ class CombatGround:
             counter_damage = max(0, counter_at - min(max(card.armor, 0), 3))
             if counter_damage >= card.df:
                 ambush_immune = True
+        self.record_history("attack", [card, target], player)
         self.emit(Event(EventType.ATTACK, card=card, target=target, player=player))
         attack_at = card.at
         if (
