@@ -21,7 +21,7 @@ def action(card, event, ground):
     def apply(target):
         if target is None:
             return
-        ground.suppress(target)
+        ground.inhibit_unit(target, card)
         if any(unit.type.name in {"FIGHTER", "BOMBER"} and unit.controller is player for unit in ground.all_targets()):
             ground.draw(player, card)
 

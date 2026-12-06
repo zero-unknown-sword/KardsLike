@@ -18,9 +18,10 @@ import textwrap
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from contextlib import contextmanager
 from enum import IntEnum, StrEnum, auto
 from pathlib import Path
-from typing import TYPE_CHECKING, cast, Any, Callable, TypedDict, Final
+from typing import TYPE_CHECKING, cast, Any, Callable, TypedDict, Final, Iterator
 
 import pygame
 
@@ -884,12 +885,9 @@ class Procedure:
             if self.condition(card, event, ground):
                 self.action(card, event, ground)
             return
-        ground._history_muted += 1
-        try:
+        with ground.muted_history():
             if self.condition(card, event, ground):
                 self.action(card, event, ground)
-        finally:
-            ground._history_muted -= 1
 
 
 # ==================== 卡牌实体 ====================
@@ -2807,6 +2805,23 @@ class CombatGround:
         """
         self.hooks.setdefault(trigger_id(trigger), []).append(handler)
 
+    @contextmanager
+    def muted_history(self) -> Iterator[None]:
+        """
+        在 with 块内屏蔽战场历史记录
+
+        供 `Procedure(record_history=False)` 使用: 执行器期间产生的
+        派生操作不会写入历史。
+
+        Yields:
+            无
+        """
+        self._history_muted += 1
+        try:
+            yield
+        finally:
+            self._history_muted -= 1
+
     def emit(self, event: Event, extra_cards: list[Card] | None = None) -> None:
         """
         先执行全局钩子, 再向场上所有单位广播事件
@@ -4642,6 +4657,8 @@ class CombatGround:
             card: 单位
             source: 效果来源
         """
+        if card.zone is not Zone.BOARD:
+            return
         if card.has_tag(CardTag.UNINHIBITABLE):
             return
         logger.trace(

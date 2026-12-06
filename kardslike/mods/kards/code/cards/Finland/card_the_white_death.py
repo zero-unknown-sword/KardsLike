@@ -26,7 +26,7 @@ def action(card: Card, event: Event, ground: CombatGround) -> None:
     player = event.player
     for unit in ground.all_targets():
         if unit.is_unit and unit.controller is not player:
-            ground.suppress(unit)
+            ground.inhibit_unit(unit, card)
     added = ground.give_card(player, "kards:card_light_infantry", Zone.BOARD)
     if added is not None:
         added.keywords.append("blitz")

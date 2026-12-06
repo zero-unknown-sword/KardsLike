@@ -31,7 +31,7 @@ def action(card: Card, event: Event, ground: CombatGround) -> None:
         if unit.is_unit and unit.controller is not card.controller
     ]
     if targets:
-        ground.suppress(targets[0])
+        ground.inhibit_unit(targets[0], card)
 
 
 CARD_DATA = CardData(
