@@ -2188,9 +2188,8 @@ HISTORY_ROOT_KINDS: dict[int, str] = {
     int(EventType.ENTER): "trigger",
     int(EventType.LEAVE): "trigger",
     int(EventType.COUNTDOWN): "trigger",
-    int(EventType.DISCARD): "trigger",
 }
-"""会作为操作链起点记录下来的事件类型, 光环类 LOOP 不记录"""
+"""会作为操作链起点记录下来的事件类型, 光环类 LOOP 与普通弃牌不记录"""
 
 
 DEPLOY_FALLBACK_HOOKS: list[Callable[["CombatGround", Player, Card], None]] = []
@@ -2869,6 +2868,8 @@ class CombatGround:
         if event.type == EventType.LOOP:
             return
         if self._history_muted:
+            return
+        if event.type == EventType.DAMAGED and event.dict.get("kind") is DamageType.COUNTER:
             return
         card = event.dict.get("card")
         kind = HISTORY_ROOT_KINDS.get(int(event.type))
@@ -8698,23 +8699,42 @@ class CombatUI:
                 2,
             )
 
-    def _history_card_surface(self, card: Card, size: tuple[int, int]) -> Surface:
+    def _history_card_hidden(self, card: Card) -> bool:
         """
-        返回历史面板使用的卡面, 对手未明牌的卡显示卡背
+        历史里的卡是否显示为卡背
+
+        操作链首卡已经公开, 只有链条里对手未明牌的手牌/卡组卡才隐藏。
 
         Args:
             card: 卡牌
-            size: 目标尺寸
 
         Returns:
-            卡面 Surface
+            是否显示卡背
         """
-        hidden = (
+        return (
             card.controller is not Player.A
             and not card.revealed
             and card.zone in (Zone.HAND, Zone.DECK)
         )
-        if hidden:
+
+    def _history_card_surface(
+        self,
+        card: Card,
+        size: tuple[int, int],
+        allow_hidden: bool = True,
+    ) -> Surface:
+        """
+        返回历史面板使用的卡面
+
+        Args:
+            card: 卡牌
+            size: 目标尺寸
+            allow_hidden: 是否允许显示卡背, 操作链首卡传 False
+
+        Returns:
+            卡面 Surface
+        """
+        if allow_hidden and self._history_card_hidden(card):
             return pygame.transform.smoothscale(self.raw_back, size)
         art = self._card_art(card) or self.face
         return pygame.transform.smoothscale(art, size)
@@ -8745,17 +8765,28 @@ class CombatUI:
             ],
         )
         x += 34
-        for card in chain:
+        for index, card in enumerate(chain):
             rect = pygame.Rect(x, y, card_w, card_h)
-            hidden = (
-                card.controller is not Player.A
-                and not card.revealed
-                and card.zone in (Zone.HAND, Zone.DECK)
+            hidden = index > 0 and self._history_card_hidden(card)
+            screen.blit(
+                self._history_card_surface(card, (card_w, card_h), allow_hidden=index > 0),
+                rect,
             )
-            screen.blit(self._history_card_surface(card, (card_w, card_h)), rect)
             if not hidden:
                 self._draw_stats_overlay(screen, card, rect)
             pygame.draw.rect(screen, (255, 220, 120), rect, 3, border_radius=4)
+            if index < len(chain) - 1:
+                arrow_x = x + card_w + gap // 2
+                arrow_y = y + card_h // 2
+                pygame.draw.polygon(
+                    screen,
+                    (235, 205, 110),
+                    [
+                        (arrow_x - 7, arrow_y - 9),
+                        (arrow_x - 7, arrow_y + 9),
+                        (arrow_x + 7, arrow_y),
+                    ],
+                )
             x += card_w + gap
         self._draw_history_icon(screen, entry, x + 8, y + card_h // 2)
 
@@ -8815,7 +8846,10 @@ class CombatUI:
                 ],
             )
             rect = pygame.Rect(panel.x + 24, y, size[0], size[1])
-            screen.blit(self._history_card_surface(entry.cards[0], size), rect)
+            screen.blit(
+                self._history_card_surface(entry.cards[0], size, allow_hidden=False),
+                rect,
+            )
             pygame.draw.rect(
                 screen,
                 (255, 220, 120) if hover else (170, 170, 170),

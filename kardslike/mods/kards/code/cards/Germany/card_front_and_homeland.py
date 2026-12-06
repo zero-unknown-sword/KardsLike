@@ -36,6 +36,8 @@ def _front_and_homeland(ground: CombatGround) -> None:
         return
     # 走抽牌接口, 让 DRAW 事件(抽牌动画与抽牌触发效果)正常生效
     ground.draw_from_deck(player, target, target)
+    # 特定抽取属于明牌
+    target.revealed = True
 
 
 TURN_START_HOOKS.append(_front_and_homeland)
