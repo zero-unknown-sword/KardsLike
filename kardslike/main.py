@@ -2458,8 +2458,7 @@ class CombatGround:
             self.auto_use_card(card, player)
         else:
             self.burn_card(player, card)
-        if self._emit_depth > 0:
-            self.append_history(card)
+        self.append_history(card)
         if count_as_draw:
             self.emit(Event(EventType.DRAW, card=card, player=player, source=source))
         return card
@@ -2635,7 +2634,7 @@ class CombatGround:
             if kind is not DamageType.COUNTER:
                 self.record_history(
                     "damage",
-                    [event_source, item],
+                    [source, item],
                     detail=f"{actual} 点伤害",
                 )
             self.emit(Event(EventType.DAMAGED, target=item, amount=actual, kind=kind, source=event_source))
@@ -2744,8 +2743,7 @@ class CombatGround:
         if self.hands[player].add(card):
             card.zone = Zone.HAND
             card.revealed = False
-            if self._emit_depth > 0:
-                self.append_history(card)
+            self.append_history(card)
             self.emit(Event(EventType.DRAW, card=card, player=player, source=source))
             return True
         self.discard_card(player, card)
@@ -2831,8 +2829,6 @@ class CombatGround:
                 card.update(event, self)
         finally:
             self._emit_depth -= 1
-            if self._emit_depth <= 0:
-                self._history_context = None
 
     def record_history(
         self,
@@ -2850,7 +2846,7 @@ class CombatGround:
             player: 操作方, 缺省取第一张卡的控制器
             detail: 附加说明
         """
-        chain = [card for card in cards if isinstance(card, Card)]
+        chain = [card for card in cards]
         if not chain:
             return
         owner = player if player is not None else chain[0].controller
@@ -2920,6 +2916,7 @@ class CombatGround:
     def begin_turn(self) -> None:
         """回合开始, 清除进入当回合的行动限制, 发出 TURN_START, 回满指挥点并抽一张牌"""
         player = self.turn_owner
+        self._history_context = None
         logger.debug("回合开始: 玩家 %s, 回合 %s, 指挥点槽 %s", player, self.turn_count, self.kredits[player].slots)
         self.turn_start_countries[player] = self.friendly_countries(player)
         for line in (self.support_lines[player], self.front_line):
@@ -2968,6 +2965,7 @@ class CombatGround:
 
     def end_turn(self) -> None:
         """结束当前回合, 移交回合权并开始对方回合并检查胜负"""
+        self._history_context = None
         logger.debug("回合结束: 玩家 %s, 回合 %s", self.turn_owner, self.turn_count)
         player = self.turn_owner
         for hook in TURN_END_HOOKS:
@@ -8693,6 +8691,7 @@ class CombatUI:
         """
         return (
             card.controller is not Player.A
+            and not card.is_hq
             and not card.revealed
             and card.zone in (Zone.HAND, Zone.DECK)
         )
