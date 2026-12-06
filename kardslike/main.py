@@ -803,6 +803,7 @@ class Procedure:
         action: Callable[["Card", Event, "CombatGround"], None],
         target_valid: Callable[["Card", "Player", "CombatGround"], bool] | None = None,
         any_zone: bool = False,
+        record_history: bool = True,
     ) -> None:
         """
         __init__
@@ -815,11 +816,14 @@ class Procedure:
             action: 执行器
             target_valid: 指向目标合法性判断, 为 None 表示不需要指向
             any_zone: 是否允许在卡组/手牌中响应; 默认只允许在场上
+            record_history: 执行器产生的操作是否写入战场历史, 光环/记账类执行器可关闭
         """
         self.target_valid: Callable[["Card", "Player", "CombatGround"], bool] | None = target_valid
         """指向目标合法性判断"""
         self.any_zone: bool = any_zone
         """是否允许在卡组/手牌中响应"""
+        self.record_history: bool = record_history
+        """执行器产生的操作是否写入战场历史"""
         self.trigger_keyword: str | None = None
         """触发器对应的关键词 id, 直接写事件时为 None"""
         if isinstance(trigger, Keyword):
@@ -876,8 +880,16 @@ class Procedure:
                 pass
             elif card.zone is not Zone.BOARD:
                 return
-        if self.condition(card, event, ground):
-            self.action(card, event, ground)
+        if self.record_history:
+            if self.condition(card, event, ground):
+                self.action(card, event, ground)
+            return
+        ground._history_muted += 1
+        try:
+            if self.condition(card, event, ground):
+                self.action(card, event, ground)
+        finally:
+            ground._history_muted -= 1
 
 
 # ==================== 卡牌实体 ====================
@@ -2331,6 +2343,8 @@ class CombatGround:
         """当前正在累积的操作链"""
         self._emit_depth: int = 0
         """事件广播嵌套深度, 用于区分根操作与派生操作"""
+        self._history_muted: int = 0
+        """历史记录静音深度, record_history=False 的执行器执行期间大于 0"""
         deck_a.hq.line = self.support_lines[Player.A]
         deck_b.hq.line = self.support_lines[Player.B]
 
@@ -2362,6 +2376,7 @@ class CombatGround:
         """开始战斗, 洗牌发牌, 初始化先手指挥点并发出 COMBAT_START 事件"""
         self.history.clear()
         self._history_context = None
+        self._history_muted = 0
         random.shuffle(self.decks[Player.A].cards)
         random.shuffle(self.decks[Player.B].cards)
         self.deal_initial_hands()
@@ -2837,6 +2852,8 @@ class CombatGround:
             event: 正在广播的事件
         """
         if event.type == EventType.LOOP:
+            return
+        if self._history_muted:
             return
         card = event.dict.get("card")
         kind = HISTORY_ROOT_KINDS.get(int(event.type))

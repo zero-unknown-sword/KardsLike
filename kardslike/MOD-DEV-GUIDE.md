@@ -1,4 +1,4 @@
-﻿# KardsLike Mod 开发指南
+# KardsLike Mod 开发指南
 
 本文档面向 `kardslike/mods/` 下的 Mod 开发者
 
@@ -188,6 +188,7 @@ Procedure(
     action,
     target_valid=None,
     any_zone=False,
+    record_history=True,
 )
 ```
 
@@ -196,6 +197,7 @@ Procedure(
 - `action`: 实际执行器
 - `target_valid`: 指向目标合法性判断
 - `any_zone`: 允许在卡组/手牌响应
+- `record_history`: 执行器产生的操作是否写入战场历史; 光环/记账类执行器可设为 `False`
 
 默认情况下只有场上的卡牌响应事件
 
