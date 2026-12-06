@@ -2833,7 +2833,7 @@ class CombatGround:
     def record_history(
         self,
         kind: str,
-        cards: list[Card],
+        cards: list[Card | None],
         player: Player | None = None,
         detail: str = "",
     ) -> None:
@@ -8798,6 +8798,8 @@ class CombatUI:
         Returns:
             卡面 Surface
         """
+        if card.is_hq:
+            return pygame.transform.smoothscale(self.raw_hq, size)
         if allow_hidden and self._history_card_hidden(card):
             return pygame.transform.smoothscale(self.raw_back, size)
         art = self._card_art(card) or self.face
@@ -8836,7 +8838,7 @@ class CombatUI:
                 self._history_card_surface(card, (card_w, card_h), allow_hidden=index > 0),
                 rect,
             )
-            if not hidden:
+            if not hidden and not card.is_hq:
                 self._draw_stats_overlay(screen, card, rect)
             pygame.draw.rect(screen, (255, 220, 120), rect, 3, border_radius=4)
             if index < len(chain) - 1:
