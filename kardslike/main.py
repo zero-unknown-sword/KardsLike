@@ -21,7 +21,7 @@ from datetime import datetime
 from contextlib import contextmanager
 from enum import IntEnum, StrEnum, auto
 from pathlib import Path
-from typing import TYPE_CHECKING, cast, Any, Callable, TypedDict, Final, Iterator
+from typing import TYPE_CHECKING, cast, Any, Callable, TypedDict, Final, Generator
 
 import pygame
 
@@ -2806,7 +2806,7 @@ class CombatGround:
         self.hooks.setdefault(trigger_id(trigger), []).append(handler)
 
     @contextmanager
-    def muted_history(self) -> Iterator[None]:
+    def muted_history(self) -> Generator[None]:
         """
         在 with 块内屏蔽战场历史记录
 
