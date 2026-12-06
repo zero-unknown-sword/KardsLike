@@ -7021,7 +7021,9 @@ class CombatUI:
         self.history_button_rect = pygame.Rect(
             4, height // 2 - button_h // 2, max(22, int(width * 0.016)), button_h
         )
-        self.history_panel_rect = pygame.Rect(0, 0, int(width * 0.42), height)
+        self.history_panel_rect = pygame.Rect(
+            0, 0, self.card_w + self.margin * 2, height
+        )
         self.face = pygame.transform.smoothscale(self.raw_face, (self.card_w, self.card_h))
         self.back_small = pygame.transform.smoothscale(self.raw_back, (self.opp_hand_w, self.opp_hand_h))
         self.deck_back = pygame.transform.smoothscale(self.raw_back, (self.card_w, self.card_h))
@@ -8694,25 +8696,26 @@ class CombatUI:
         overlay.fill((10, 12, 10, 232))
         screen.blit(overlay, panel.topleft)
         pygame.draw.rect(screen, (200, 190, 150), panel, 2)
-        title = f"战场历史（{len(ground.history)} 条，点击右侧退出）"
-        self._text(screen, title, (panel.x + 12, panel.y + 8), (235, 225, 190), self.small_font)
+        title = f"历史 {len(ground.history)}"
+        self._text(screen, title, (panel.x + 10, panel.y + 6), (235, 225, 190), self.small_font)
         self.history_rows = []
         self.history_hover = None
         self.history_hover_card = None
         if not ground.history:
-            self._text(screen, "暂无记录", (panel.x + 12, panel.y + 40), (170, 170, 170), self.small_font)
+            self._text(screen, "暂无记录", (panel.x + 10, panel.y + 34), (170, 170, 170), self.small_font)
             return
-        thumb_h = max(36, int(self.card_h * 0.32))
-        thumb_w = max(26, int(thumb_h * 500 / 702))
-        row_h = thumb_h + 10
-        list_w = int(panel.width * 0.62)
-        x0 = panel.x + 34
-        y = panel.y + 34
+        thumb_h = max(60, int(self.card_h * 0.62))
+        thumb_w = max(42, int(thumb_h * 500 / 702))
+        row_h = thumb_h + 8
+        offset = max(10, int(thumb_w * 0.55))
+        x0 = panel.x + 22
+        y = panel.y + 28
         mouse = pygame.mouse.get_pos()
+        screen.set_clip(panel)
         for entry in reversed(ground.history):
-            if y + row_h > panel.bottom - 8:
+            if y + row_h > panel.bottom - 6:
                 break
-            row_rect = pygame.Rect(panel.x + 6, y - 2, list_w, row_h)
+            row_rect = pygame.Rect(panel.x + 4, y - 2, panel.width - 8, row_h)
             hover_row = row_rect.collidepoint(mouse)
             if hover_row:
                 pygame.draw.rect(screen, (45, 52, 44), row_rect, border_radius=3)
@@ -8722,18 +8725,18 @@ class CombatUI:
                 screen,
                 (235, 205, 110),
                 [
-                    (panel.x + 12, y + row_h // 2 - 8),
-                    (panel.x + 12, y + row_h // 2 + 8),
-                    (panel.x + 26, y + row_h // 2),
+                    (panel.x + 8, y + row_h // 2 - 7),
+                    (panel.x + 8, y + row_h // 2 + 7),
+                    (panel.x + 19, y + row_h // 2),
                 ],
             )
             cx = x0
             for card in entry.cards:
-                if cx + thumb_w > panel.x + list_w:
+                rect = pygame.Rect(cx, y, thumb_w, thumb_h)
+                if rect.x + thumb_w > panel.right - 10:
                     break
                 art = self._card_art(card) or self.face
                 art = pygame.transform.smoothscale(art, (thumb_w, thumb_h))
-                rect = pygame.Rect(cx, y, thumb_w, thumb_h)
                 screen.blit(art, rect)
                 hovered = rect.collidepoint(mouse)
                 if hovered:
@@ -8746,30 +8749,29 @@ class CombatUI:
                     2 if hovered else 1,
                     border_radius=2,
                 )
-                cx += thumb_w + 5
-            self._draw_history_icon(screen, entry, cx + 10, y + row_h // 2)
+                cx += offset
+            self._draw_history_icon(screen, entry, panel.right - 14, y + 12)
             self.history_rows.append((row_rect, entry))
             y += row_h
+        screen.set_clip(None)
         card = self.history_hover_card
         if card is None:
             return
-        preview_w = int((panel.width - list_w - 24) * 0.9)
-        if preview_w < 40:
-            return
-        preview_h = int(preview_w * 702 / 500)
-        px = panel.right - preview_w - 10
-        py = panel.y + 40
+        px = panel.right + 10
+        py = max(self.margin, min(mouse[1] - self.card_h // 2, self.screen_size[1] - self.card_h - 40))
         art = self._card_art(card) or self.face
-        art = pygame.transform.smoothscale(art, (preview_w, preview_h))
-        rect = pygame.Rect(px, py, preview_w, preview_h)
+        art = pygame.transform.smoothscale(art, (self.card_w, self.card_h))
+        rect = pygame.Rect(px, py, self.card_w, self.card_h)
+        if rect.right > self.screen_size[0]:
+            return
         screen.blit(art, rect)
         self._draw_stats_overlay(screen, card, rect)
         pygame.draw.rect(screen, (255, 220, 120), rect, 2, border_radius=3)
         name = card.display_name or card.name
-        self._text(screen, name, (px, rect.bottom + 8), (240, 235, 210), self.small_font)
+        self._text(screen, name, (px, rect.bottom + 6), (240, 235, 210), self.small_font)
         text = card.text.replace("\n", " ")
         if text:
-            self._text(screen, text, (px, rect.bottom + 30), (185, 185, 170), self.small_font)
+            self._text(screen, text, (px, rect.bottom + 26), (185, 185, 170), self.small_font)
 
     def _draw_status(self, screen: Surface, ground: CombatGround) -> None:
         """绘制双方指挥点、提示与结束回合按钮"""
