@@ -20,11 +20,11 @@ from main import (
 from mods.kards.code.keywords.blitz import KEYWORD as BLITZ
 
 
-def _other_german_acted(card: Card, event: Event, ground: CombatGround) -> bool:
+def _german_acted(card: Card, event: Event, ground: CombatGround) -> bool:
+    """友方德国单位(含自身)行动后"""
     actor = event.dict.get("card")
     return (
         actor is not None
-        and actor is not card
         and actor.controller is card.controller
         and actor.country is Country.GERMANY
     )
@@ -47,7 +47,7 @@ CARD_DATA = CardData(
     operation_cost=4,
     keywords=[BLITZ],
     procedures=[
-        Procedure(EventType.ATTACK, _other_german_acted, _reduce_cost),
-        Procedure(EventType.MOVE, _other_german_acted, _reduce_cost),
+        Procedure(EventType.ATTACK, _german_acted, _reduce_cost),
+        Procedure(EventType.MOVE, _german_acted, _reduce_cost),
     ],
 )

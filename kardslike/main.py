@@ -4404,20 +4404,22 @@ class CombatGround:
             )
         )
 
-    def discard_card(self, player: Player, card: Card) -> None:
+    def discard_card(self, player: Player, card: Card, record: bool = True) -> None:
         """
         弃掉一张卡牌, 进入弃牌堆并发 DISCARD 事件
 
         Args:
             player: 所属玩家
             card: 被弃掉的卡牌
+            record: 是否写入历史, 反制牌自身进弃牌堆时关闭
         """
         if card in self.hands[player].cards:
             self.hands[player].remove(card)
         if card not in self.discards[player]:
             self.discards[player].append(card)
         card.zone = Zone.DISCARD
-        self.record_history("trigger", [card], player)
+        if record:
+            self.record_history("trigger", [card], player)
         self.emit(Event(EventType.DISCARD, card=card, player=player))
 
     def burn_card(self, player: Player, card: Card) -> None:
@@ -4581,7 +4583,8 @@ class CombatGround:
             self.counters[owner].remove(card)
         card.counter_active = False
         target = event.dict.get("card")
-        self.discard_card(owner, card)
+        self.record_history("trigger", [card, target], owner)
+        self.discard_card(owner, card, record=False)
         self.notice = f"反制触发：{card.display_name or card.name}"
         self.emit(
             Event(
@@ -6458,6 +6461,7 @@ class CombatUI:
         self.history_consumed: bool = False
         self.history_scroll: int = 0
         self.order_anims: list[tuple[Surface, pygame.Rect, int]] = []
+        self.convert_anims: list[tuple[Card, Card, int]] = []
         self.ai_timer: int = 0
         self.ai_controller: AIController = AIController()
         self.screen_size: tuple[int, int] = (0, 0)
@@ -6552,6 +6556,7 @@ class CombatUI:
         self.choose_token = 0
         self.showcase.clear()
         self.order_anims.clear()
+        self.convert_anims.clear()
         self.message = ""
         self._last_message = ""
         self.notice_until = 0
@@ -6571,6 +6576,7 @@ class CombatUI:
         ground.add_hook(EventType.ADD_TO_DECK, self._on_add_deck_event)
         ground.add_hook(EventType.DAMAGED, self._on_damaged_event)
         ground.add_hook(EventType.ATTACK, self._on_attack_event)
+        ground.add_hook(EventType.CONVERT, self._on_convert_event)
         ground.add_hook(EventType.CHOICE_RESOLVED, self._on_choice_resolved)
         self.hooked_ground = ground
 
@@ -6599,6 +6605,84 @@ class CombatUI:
         self.deck_add_anims.append(
             (card, start, pygame.time.get_ticks() + delay)
         )
+
+    def _on_convert_event(self, event: Event, ground: CombatGround) -> None:
+        """
+        记录一次转换, 用于播放翻面动画
+
+        Args:
+            event: CONVERT 事件
+            ground: 战斗全局参数
+        """
+        old = event.dict.get("target")
+        new = event.dict.get("card")
+        if isinstance(old, Card) and isinstance(new, Card):
+            self.convert_anims.append((old, new, pygame.time.get_ticks()))
+
+    def _card_rect_for(self, screen: Surface, card: Card, ground: CombatGround) -> pygame.Rect:
+        """
+        返回一张卡在屏幕上的位置, 找不到时退回屏幕中央
+
+        Args:
+            screen: 屏幕 Surface
+            card: 卡牌
+            ground: 战斗全局参数
+
+        Returns:
+            卡牌矩形
+        """
+        if card.line is not None and card in card.line.units:
+            index = card.line.units.index(card)
+            if card.line is ground.front_line:
+                y = self.front_y
+            elif card.line is ground.support_lines[Player.A]:
+                y = self.own_line_y
+            else:
+                y = self.opp_line_y
+            rects = self.line_rects(screen, len(card.line.units), y)
+            if index < len(rects):
+                return rects[index]
+        if card in ground.hands[Player.A].cards:
+            index = ground.hands[Player.A].cards.index(card)
+            rects = self.hand_rects(screen, len(ground.hands[Player.A].cards))
+            if index < len(rects):
+                return rects[index]
+        return pygame.Rect(
+            self.screen_size[0] // 2 - self.card_w // 2,
+            self.screen_size[1] // 2 - self.card_h // 2,
+            self.card_w,
+            self.card_h,
+        )
+
+    def _draw_convert_anims(self, screen: Surface, ground: CombatGround) -> None:
+        """
+        绘制转换动画: 卡牌旋转一周并在中途翻到另一面
+
+        Args:
+            screen: 屏幕 Surface
+            ground: 战斗全局参数
+        """
+        now = pygame.time.get_ticks()
+        alive: list[tuple[Card, Card, int]] = []
+        for old, new, start in self.convert_anims:
+            progress = (now - start) / 600
+            if progress >= 1:
+                continue
+            alive.append((old, new, start))
+            rect = self._card_rect_for(screen, new, ground)
+            image = old if progress < 0.5 else new
+            art = self._card_art(image) or self.face
+            art = pygame.transform.smoothscale(art, (self.card_w, self.card_h))
+            rotated = pygame.transform.rotozoom(art, 360 * progress, 1.0)
+            squash = max(0.06, abs(math.cos(math.pi * progress)))
+            scaled = pygame.transform.smoothscale(
+                rotated,
+                (max(2, int(rotated.get_width() * squash)), max(2, rotated.get_height())),
+            )
+            target = scaled.get_rect(center=rect.center)
+            screen.blit(scaled, target)
+            pygame.draw.rect(screen, (255, 220, 120), target, 2, border_radius=3)
+        self.convert_anims = alive
 
     def _on_damaged_event(self, event: Event, ground: CombatGround) -> None:
         """
@@ -7788,6 +7872,7 @@ class CombatUI:
         self._draw_slam_anims(screen)
         self._draw_slam_waves(screen)
         self._draw_order_anims(screen)
+        self._draw_convert_anims(screen, ground)
         self._draw_drag(screen, ground)
         self._draw_drag_ghost(screen)
         self._draw_target_arrow(screen, ground)
@@ -8808,7 +8893,7 @@ class CombatUI:
         mouse = pygame.mouse.get_pos()
         screen.set_clip(panel)
         for entry in ground.history[self.history_scroll:]:
-            if y + row_h > panel.bottom - 6:
+            if y >= panel.bottom - 6:
                 break
             row_rect = pygame.Rect(panel.x + 4, y - 2, panel.width - 8, row_h)
             hover = row_rect.collidepoint(mouse)
