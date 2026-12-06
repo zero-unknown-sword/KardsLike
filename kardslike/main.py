@@ -2890,7 +2890,7 @@ class CombatGround:
         context = self._history_context
         if context is None:
             return
-        if event.type in (EventType.USE, EventType.CONVERT):
+        if event.type in (EventType.USE, EventType.CONVERT, EventType.DRAW):
             if isinstance(card, Card) and card not in context.cards:
                 context.cards.append(card)
         elif event.type == EventType.DAMAGED:
@@ -6459,8 +6459,8 @@ class CombatUI:
         self.history_panel_rect: pygame.Rect | None = None
         self.history_rows: list[tuple[pygame.Rect, HistoryAction]] = []
         self.history_hover: HistoryAction | None = None
-        self.history_hover_card: Card | None = None
         self.history_consumed: bool = False
+        self.history_scroll: int = 0
         self.order_anims: list[tuple[Surface, pygame.Rect, int]] = []
         self.ai_timer: int = 0
         self.ai_controller: AIController = AIController()
@@ -8681,9 +8681,70 @@ class CombatUI:
                 2,
             )
 
+    def _history_card_surface(self, card: Card, size: tuple[int, int]) -> Surface:
+        """
+        返回历史面板使用的卡面, 对手未明牌的卡显示卡背
+
+        Args:
+            card: 卡牌
+            size: 目标尺寸
+
+        Returns:
+            卡面 Surface
+        """
+        hidden = (
+            card.controller is not Player.A
+            and not card.revealed
+            and card.zone in (Zone.HAND, Zone.DECK)
+        )
+        if hidden:
+            return pygame.transform.smoothscale(self.raw_back, size)
+        art = self._card_art(card) or self.face
+        return pygame.transform.smoothscale(art, size)
+
+    def _draw_history_preview(self, screen: Surface, entry: HistoryAction) -> None:
+        """
+        在屏幕中央绘制放大的操作链
+
+        Args:
+            screen: 屏幕 Surface
+            entry: 要放大显示的历史记录
+        """
+        width, height = self.screen_size
+        card_w = int(self.card_w * 1.6)
+        card_h = int(self.card_h * 1.6)
+        gap = max(10, card_w // 12)
+        chain = entry.cards
+        total = len(chain) * card_w + max(0, len(chain) - 1) * gap + 34
+        x = (width - total) // 2
+        y = (height - card_h) // 2
+        pygame.draw.polygon(
+            screen,
+            (235, 205, 110),
+            [
+                (x + 2, y + card_h // 2 - 12),
+                (x + 2, y + card_h // 2 + 12),
+                (x + 24, y + card_h // 2),
+            ],
+        )
+        x += 34
+        for card in chain:
+            rect = pygame.Rect(x, y, card_w, card_h)
+            hidden = (
+                card.controller is not Player.A
+                and not card.revealed
+                and card.zone in (Zone.HAND, Zone.DECK)
+            )
+            screen.blit(self._history_card_surface(card, (card_w, card_h)), rect)
+            if not hidden:
+                self._draw_stats_overlay(screen, card, rect)
+            pygame.draw.rect(screen, (255, 220, 120), rect, 3, border_radius=4)
+            x += card_w + gap
+        self._draw_history_icon(screen, entry, x + 8, y + card_h // 2)
+
     def _draw_history_panel(self, screen: Surface, ground: CombatGround) -> None:
         """
-        绘制左侧战场历史面板
+        绘制左侧战场历史列表, 悬停时在屏幕中央放大操作链
 
         Args:
             screen: 屏幕 Surface
@@ -8696,82 +8757,60 @@ class CombatUI:
         overlay.fill((10, 12, 10, 232))
         screen.blit(overlay, panel.topleft)
         pygame.draw.rect(screen, (200, 190, 150), panel, 2)
-        title = f"历史 {len(ground.history)}"
-        self._text(screen, title, (panel.x + 10, panel.y + 6), (235, 225, 190), self.small_font)
+        self._text(
+            screen,
+            f"历史 {len(ground.history)}",
+            (panel.x + 10, panel.y + 6),
+            (235, 225, 190),
+            self.small_font,
+        )
         self.history_rows = []
         self.history_hover = None
-        self.history_hover_card = None
         if not ground.history:
-            self._text(screen, "暂无记录", (panel.x + 10, panel.y + 34), (170, 170, 170), self.small_font)
+            self._text(
+                screen,
+                "暂无记录",
+                (panel.x + 10, panel.y + 32),
+                (170, 170, 170),
+                self.small_font,
+            )
             return
-        thumb_h = max(60, int(self.card_h * 0.62))
-        thumb_w = max(42, int(thumb_h * 500 / 702))
-        row_h = thumb_h + 8
-        offset = max(10, int(thumb_w * 0.55))
-        x0 = panel.x + 22
+        size = (self.card_w, self.card_h)
+        row_h = self.card_h + 10
         y = panel.y + 28
         mouse = pygame.mouse.get_pos()
         screen.set_clip(panel)
-        for entry in reversed(ground.history):
+        for entry in ground.history[self.history_scroll:]:
             if y + row_h > panel.bottom - 6:
                 break
             row_rect = pygame.Rect(panel.x + 4, y - 2, panel.width - 8, row_h)
-            hover_row = row_rect.collidepoint(mouse)
-            if hover_row:
+            hover = row_rect.collidepoint(mouse)
+            if hover:
                 pygame.draw.rect(screen, (45, 52, 44), row_rect, border_radius=3)
                 self.history_hover = entry
-                self.history_hover_card = entry.cards[0]
             pygame.draw.polygon(
                 screen,
                 (235, 205, 110),
                 [
-                    (panel.x + 8, y + row_h // 2 - 7),
-                    (panel.x + 8, y + row_h // 2 + 7),
-                    (panel.x + 19, y + row_h // 2),
+                    (panel.x + 8, y + self.card_h // 2 - 7),
+                    (panel.x + 8, y + self.card_h // 2 + 7),
+                    (panel.x + 19, y + self.card_h // 2),
                 ],
             )
-            cx = x0
-            for card in entry.cards:
-                rect = pygame.Rect(cx, y, thumb_w, thumb_h)
-                if rect.x + thumb_w > panel.right - 10:
-                    break
-                art = self._card_art(card) or self.face
-                art = pygame.transform.smoothscale(art, (thumb_w, thumb_h))
-                screen.blit(art, rect)
-                hovered = rect.collidepoint(mouse)
-                if hovered:
-                    self.history_hover_card = card
-                    self.history_hover = entry
-                pygame.draw.rect(
-                    screen,
-                    (255, 220, 120) if hovered else (170, 170, 170),
-                    rect,
-                    2 if hovered else 1,
-                    border_radius=2,
-                )
-                cx += offset
-            self._draw_history_icon(screen, entry, panel.right - 14, y + 12)
+            rect = pygame.Rect(panel.x + 24, y, size[0], size[1])
+            screen.blit(self._history_card_surface(entry.cards[0], size), rect)
+            pygame.draw.rect(
+                screen,
+                (255, 220, 120) if hover else (170, 170, 170),
+                rect,
+                2 if hover else 1,
+                border_radius=2,
+            )
             self.history_rows.append((row_rect, entry))
             y += row_h
         screen.set_clip(None)
-        card = self.history_hover_card
-        if card is None:
-            return
-        px = panel.right + 10
-        py = max(self.margin, min(mouse[1] - self.card_h // 2, self.screen_size[1] - self.card_h - 40))
-        art = self._card_art(card) or self.face
-        art = pygame.transform.smoothscale(art, (self.card_w, self.card_h))
-        rect = pygame.Rect(px, py, self.card_w, self.card_h)
-        if rect.right > self.screen_size[0]:
-            return
-        screen.blit(art, rect)
-        self._draw_stats_overlay(screen, card, rect)
-        pygame.draw.rect(screen, (255, 220, 120), rect, 2, border_radius=3)
-        name = card.display_name or card.name
-        self._text(screen, name, (px, rect.bottom + 6), (240, 235, 210), self.small_font)
-        text = card.text.replace("\n", " ")
-        if text:
-            self._text(screen, text, (px, rect.bottom + 26), (185, 185, 170), self.small_font)
+        if self.history_hover is not None:
+            self._draw_history_preview(screen, self.history_hover)
 
     def _draw_status(self, screen: Surface, ground: CombatGround) -> None:
         """绘制双方指挥点、提示与结束回合按钮"""
@@ -9363,6 +9402,8 @@ class CombatUI:
         """
         if self.history_button_rect is not None and self.history_button_rect.collidepoint(pos):
             self.history_open = not self.history_open
+            if self.history_open:
+                self.history_scroll = 0
             self.history_consumed = True
             return
         if self.history_open:
@@ -10605,6 +10646,12 @@ def loop(
                 ui = Global.combat_ui
                 if ground is not None and ui is not None:
                     ui.on_mouse_up(event.pos, screen, ground)
+        elif event.type == pygame.MOUSEWHEEL and Global.status.scene == SCENE_COMBAT:
+            ui = Global.combat_ui
+            ground = Global.combat_ground
+            if ui is not None and ground is not None and ui.history_open:
+                limit = max(0, len(ground.history) - 1)
+                ui.history_scroll = max(0, min(ui.history_scroll - event.y, limit))
         elif event.type == pygame.MOUSEWHEEL and Global.status.scene == SCENE_CARDS:
             if Global.card_browser is not None:
                 Global.card_browser.handle_event(event, screen)
