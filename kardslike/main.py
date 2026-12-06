@@ -5377,6 +5377,16 @@ def load_mods() -> None:
 
 # 默认卡组池, 循环填满 39 张
 # 测试配置: 只保留 AT>=4 的单位, 提高抽牌与空军数量
+DEFAULT_HQ_ART: dict[Country, str] = {
+    Country.GERMANY: "Bunker_Germany",
+    Country.BRITAIN: "Bunker_Britain",
+    Country.USA: "Bunker_USA",
+    Country.JAPAN: "Bunker_Japan",
+    Country.SOVIET: "Bunker_Soviet",
+}
+"""主国默认总部卡图, 取自 Decker HQ 资源包"""
+
+
 DEFAULT_DECK_NAME: str = "新苏英"
 """默认卡组名称"""
 DEFAULT_DECK_POOL: list[str] = [
@@ -5712,6 +5722,7 @@ def make_deck(
     """
     hq = cards.create("kards:card_hq")
     hq.country = country or Country.NEUTRAL
+    hq.art = f"HQ/{DEFAULT_HQ_ART.get(hq.country, 'Bunker_Blank')}.png"
     hq.owner = owner
     hq.controller = owner
     hq.initial_df = 20
@@ -7322,6 +7333,18 @@ class CombatUI:
         key = f"{card.name}:{card.art}"
         if key in self.art_cache:
             return self.art_cache[key]
+        if card.is_hq and card.art:
+            hq_path = self.assets / "cards" / card.art
+            image = None
+            if hq_path.is_file():
+                try:
+                    image = pygame.transform.smoothscale(
+                        pygame.image.load(str(hq_path)), (self.card_w, self.card_h)
+                    )
+                except pygame.error:
+                    image = None
+            self.art_cache[key] = image
+            return image
         art = card.art
         relative = self.art_index.get(card.display_name) or self.art_index.get(card.name)
         path: Path | None = None
@@ -8540,7 +8563,10 @@ class CombatUI:
             rect = hq_rect
             hq = ground.hqs[player]
             self.frame_rects[id(hq)] = (hq, rect)
-            screen.blit(self.hq_image, rect)
+            image = self._card_art(hq) or self.hq_image
+            if image.get_size() != rect.size:
+                image = pygame.transform.smoothscale(image, rect.size)
+            screen.blit(image, rect)
             pygame.draw.rect(screen, (210, 210, 210), rect, 2, border_radius=4)
             if pygame.time.get_ticks() - hq.damage_time < 280:
                 flash = pygame.Surface(rect.size, pygame.SRCALPHA)
@@ -8822,6 +8848,9 @@ class CombatUI:
             卡面 Surface
         """
         if card.is_hq:
+            art = self._card_art(card)
+            if art is not None:
+                return pygame.transform.smoothscale(art, size)
             return pygame.transform.smoothscale(self.raw_hq, size)
         if allow_hidden and self._history_card_hidden(card):
             return pygame.transform.smoothscale(self.raw_back, size)
