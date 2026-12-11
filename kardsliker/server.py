@@ -15,6 +15,7 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -63,6 +64,9 @@ def safe_file(relative: str) -> Path | None:
 
 PROJECTS_DIR = HERE / "projects"
 CURRENT_WORKSPACE: Path | None = None
+_CARD_INDEX_CACHE: list[dict[str, object]] | None = None
+_CARD_INDEX_KEY = ""
+_CARD_INDEX_LOCK = threading.Lock()
 CARD_TYPE_MAP = {
     "infantry": "INFANTRY",
     "tank": "TANK",
@@ -326,29 +330,6 @@ def _extract_field(pattern: str, text: str) -> str:
     return match.group(1) if match else ""
 
 
-def _serve_url(path: Path) -> str:
-    """把磁盘路径转换成浏览器可访问的图片地址。
-
-    Args:
-        path: 图片文件
-
-    Returns:
-        图片 URL，不在可服务目录内时为空字符串
-    """
-    resolved = path.resolve()
-    mods_root = (GAME_ROOT / "mods").resolve()
-    if resolved.is_relative_to(mods_root):
-        relative = resolved.relative_to(PROJECT_ROOT).as_posix()
-        return f"/api/asset?path={quote(relative)}"
-    if CURRENT_WORKSPACE is not None:
-        try:
-            relative = resolved.relative_to(CURRENT_WORKSPACE.resolve()).as_posix()
-            return f"/api/ws/asset?path={quote(relative)}"
-        except ValueError:
-            return ""
-    return ""
-
-
 def _find_art(mod_root: Path, country: str, art_name: str) -> Path | None:
     """在 mod 的 assets/cards 下查找卡图。
 
@@ -394,6 +375,8 @@ def build_card_index(workspace_root: Path | None) -> list[dict[str, object]]:
 
     cards: dict[tuple[str, str], dict[str, object]] = {}
     seen_roots: set[Path] = set()
+    mods_root_resolved = mods_root.resolve()
+    workspace_resolved = workspace_root.resolve() if workspace_root is not None else None
     for mod_root in roots:
         try:
             resolved = mod_root.resolve()
@@ -402,6 +385,25 @@ def build_card_index(workspace_root: Path | None) -> list[dict[str, object]]:
         if resolved in seen_roots:
             continue
         seen_roots.add(resolved)
+        if resolved.is_relative_to(mods_root_resolved):
+            prefix = f"/api/asset?path={quote(resolved.relative_to(PROJECT_ROOT).as_posix())}"
+            separator = "/"
+        elif workspace_resolved is not None and resolved == workspace_resolved:
+            prefix = "/api/ws/asset?path="
+            separator = ""
+        else:
+            prefix = ""
+            separator = ""
+
+        def asset_url(path: Path, prefix: str = prefix, separator: str = separator, mod_root: Path = mod_root) -> str:
+            if not prefix:
+                return ""
+            try:
+                relative = path.relative_to(mod_root).as_posix()
+            except ValueError:
+                return ""
+            return f"{prefix}{separator}{quote(relative)}"
+
         cards_dir = mod_root / "code" / "cards"
         if cards_dir.is_dir():
             for path in cards_dir.rglob("*.py"):
@@ -420,7 +422,7 @@ def build_card_index(workspace_root: Path | None) -> list[dict[str, object]]:
                 art_path = _find_art(mod_root, country, art_name)
                 if art_path is None and art_name:
                     art_path = _find_art(mod_root, country, Path(art_name).name)
-                art_url = _serve_url(art_path) if art_path is not None else ""
+                art_url = asset_url(art_path) if art_path is not None else ""
                 cards.setdefault(
                     (name, art_name or path.stem),
                     {
@@ -437,18 +439,45 @@ def build_card_index(workspace_root: Path | None) -> list[dict[str, object]]:
                 if not path.is_file() or path.suffix.lower() not in CARD_IMAGE_SUFFIXES:
                     continue
                 name = path.stem
-                art_url = _serve_url(path)
                 cards.setdefault(
                     (name, name),
                     {
                         "name": name,
                         "art_stem": path.stem,
-                        "art_url": art_url,
+                        "art_url": asset_url(path),
                         "mod": mod_root.name,
                         "source": "asset",
                     },
                 )
     return sorted(cards.values(), key=lambda item: str(item.get("name", "")))
+
+
+def get_card_index(workspace_root: Path | None) -> list[dict[str, object]]:
+    """返回带缓存的卡牌索引。
+
+    Args:
+        workspace_root: 当前工作区
+
+    Returns:
+        卡牌元数据列表
+    """
+    global _CARD_INDEX_CACHE, _CARD_INDEX_KEY
+    key = str(workspace_root.resolve()) if workspace_root is not None else ""
+    with _CARD_INDEX_LOCK:
+        if _CARD_INDEX_CACHE is not None and _CARD_INDEX_KEY == key:
+            return _CARD_INDEX_CACHE
+        cards = build_card_index(workspace_root)
+        _CARD_INDEX_CACHE = cards
+        _CARD_INDEX_KEY = key
+        return cards
+
+
+def invalidate_card_index() -> None:
+    """清空卡牌索引缓存。"""
+    global _CARD_INDEX_CACHE, _CARD_INDEX_KEY
+    with _CARD_INDEX_LOCK:
+        _CARD_INDEX_CACHE = None
+        _CARD_INDEX_KEY = ""
 
 
 def _save_data_url(data_url: str, target: Path) -> None:
@@ -621,6 +650,8 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
             return {"ok": False, "error": f"目录不存在: {root}"}
         CURRENT_WORKSPACE = root
         workspace.save_last(root)
+        invalidate_card_index()
+        threading.Thread(target=get_card_index, args=(root,), daemon=True).start()
         return {"ok": True, "workspace": self.workspace_payload()}
 
     def do_GET(self) -> None:
@@ -677,7 +708,7 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
             self.serve_file(path)
             return
         if parsed.path == "/api/ws/cards":
-            self.send_json({"ok": True, "cards": build_card_index(CURRENT_WORKSPACE)})
+            self.send_json({"ok": True, "cards": get_card_index(CURRENT_WORKSPACE)})
             return
         if parsed.path == "/api/asset":
             relative = parse_qs(parsed.query).get("path", [""])[0]
@@ -768,6 +799,8 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
             created = workspace.scaffold(root)
             CURRENT_WORKSPACE = root
             workspace.save_last(root)
+            invalidate_card_index()
+            threading.Thread(target=get_card_index, args=(root,), daemon=True).start()
             self.send_json(
                 {
                     "ok": True,
@@ -825,6 +858,7 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
             except OSError as exc:
                 self.send_json({"ok": False, "error": f"写入失败: {exc}"}, 400)
                 return
+            invalidate_card_index()
             self.send_json({"ok": True, "path": relative})
             return
         if parsed.path == "/api/forge/export":
@@ -889,6 +923,7 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
             except OSError as exc:
                 self.send_json({"ok": False, "error": f"写入失败: {exc}"}, 400)
                 return
+            invalidate_card_index()
             self.send_json(
                 {
                     "ok": True,

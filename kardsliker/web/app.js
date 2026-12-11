@@ -1328,6 +1328,7 @@ function openCreator() {
   updateArtPreview();
   scheduleRelatedPreview();
   setTimeout(syncCardFace, 80);
+  setTimeout(() => generateKlPreview(true), 140);
 }
 
 function closeCreator() {
