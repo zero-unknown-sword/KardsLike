@@ -117,6 +117,30 @@ def _safe_asset_name(value: object) -> str:
     return cleaned
 
 
+def _as_int(value: object, default: int = 0) -> int:
+    """把表单里的数字安全地转成整数。
+
+    Args:
+        value: 字段值
+        default: 无法转换时的默认值
+
+    Returns:
+        整数
+    """
+    if isinstance(value, bool):
+        return int(value)
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value)
+    if isinstance(value, str):
+        try:
+            return int(value.strip() or default)
+        except ValueError:
+            return default
+    return default
+
+
 def _string_list(value: object) -> list[str]:
     """把逗号字符串或列表统一成去空的字符串列表。
 
@@ -170,10 +194,10 @@ def generate_kl(data: dict[str, object]) -> str:
         ("type", str(data.get("type", "infantry"))),
         ("country", str(data.get("country", "soviet"))),
         ("rarity", str(data.get("rarity", "standard"))),
-        ("cost", int(data.get("cost", 0) or 0)),
-        ("operation_cost", int(data.get("operation_cost", 0) or 0)),
-        ("at", int(data.get("at", 0) or 0)),
-        ("df", int(data.get("df", 0) or 0)),
+        ("cost", _as_int(data.get("cost"))),
+        ("operation_cost", _as_int(data.get("operation_cost"))),
+        ("at", _as_int(data.get("at"))),
+        ("df", _as_int(data.get("df"))),
         ("keywords", keyword_list),
         ("related", related),
         ("art", str(data.get("art", "") or "")),
@@ -228,13 +252,13 @@ from main import CardData, CardType, Country, Rarity
 CARD_DATA = CardData(
     type=CardType.{type_name},
     country=Country.{country_name},
-    cost={int(data.get("cost", 0) or 0)},
+    cost={_as_int(data.get("cost"))},
     display_name={json.dumps(name, ensure_ascii=False)},
     text={json.dumps(text, ensure_ascii=False)},
 {art_line}{keywords_line}{related_line}    rare=Rarity.{rarity_name},
-    at={int(data.get("at", 0) or 0)},
-    df={int(data.get("df", 0) or 0)},
-    operation_cost={int(data.get("operation_cost", 0) or 0)},
+    at={_as_int(data.get("at"))},
+    df={_as_int(data.get("df"))},
+    operation_cost={_as_int(data.get("operation_cost"))},
 )
 {procedure_block}
 """
@@ -348,13 +372,13 @@ from main import CardData, CardType, Country, Rarity
 CARD_DATA = CardData(
     type=CardType.{type_name},
     country=Country.{country_name},
-    cost={int(data.get("cost", 0) or 0)},
+    cost={_as_int(data.get("cost"))},
     display_name={json.dumps(name, ensure_ascii=False)},
     text={json.dumps(text, ensure_ascii=False)},
 {art_line}{keywords_line}{related_line}    rare=Rarity.{rarity_name},
-    at={int(data.get("at", 0) or 0)},
-    df={int(data.get("df", 0) or 0)},
-    operation_cost={int(data.get("operation_cost", 0) or 0)},
+    at={_as_int(data.get("at"))},
+    df={_as_int(data.get("df"))},
+    operation_cost={_as_int(data.get("operation_cost"))},
 )
 {procedure_block}"""
 

@@ -9,7 +9,7 @@ import ast
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from kl_s import analyze_s, load_standard
 
@@ -107,6 +107,21 @@ class Diagnostic:
         return {"path": self.path, "level": self.level, "message": self.message, "line": self.line}
 
 
+def _empty_tree() -> list[dict[str, Any]]:
+    """返回空文件树。"""
+    return []
+
+
+def _empty_diagnostics() -> list[dict[str, Any]]:
+    """返回空诊断列表。"""
+    return []
+
+
+def _empty_strings() -> list[str]:
+    """返回空字符串列表。"""
+    return []
+
+
 @dataclass
 class WorkspaceInfo:
     """工作区状态。
@@ -123,9 +138,9 @@ class WorkspaceInfo:
     root: str
     name: str
     kind: str
-    tree: list[dict[str, Any]] = field(default_factory=list)
-    diagnostics: list[dict[str, Any]] = field(default_factory=list)
-    missing: list[str] = field(default_factory=list)
+    tree: list[dict[str, Any]] = field(default_factory=_empty_tree)
+    diagnostics: list[dict[str, Any]] = field(default_factory=_empty_diagnostics)
+    missing: list[str] = field(default_factory=_empty_strings)
 
     def to_dict(self) -> dict[str, Any]:
         """转换为可 JSON 序列化的字典。"""
@@ -156,7 +171,8 @@ def pick_folder(title: str = "选择工作区文件夹") -> str | None:
     try:
         window = tk.Tk()
         window.withdraw()
-        window.attributes("-topmost", True)
+        # tkinter 的 attributes 重载在严格模式下会带出 Unknown, 运行行为本身没问题
+        window.attributes("-topmost", True)  # pyright: ignore[reportUnknownMemberType]
         selected = filedialog.askdirectory(title=title)
         window.destroy()
     except Exception:  # noqa: BLE001 - 对话框异常时退回手动输入
@@ -174,9 +190,11 @@ def load_last() -> str | None:
         raw = json.loads(INDEX_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    if isinstance(raw, dict) and isinstance(raw.get("root"), str):
-        return raw["root"]
-    return None
+    if not isinstance(raw, dict):
+        return None
+    data = cast(dict[str, object], raw)
+    root = data.get("root")
+    return root if isinstance(root, str) else None
 
 
 def save_last(root: Path) -> None:
@@ -416,12 +434,15 @@ def _json_diagnostics(rel: str, content: str) -> list[Diagnostic]:
         result: list[Diagnostic] = []
         if not isinstance(data, dict):
             return [Diagnostic(rel, "error", "info.json 必须是对象")]
+        info = cast(dict[str, object], data)
         required = ("name", "version", "author", "description", "dependencies")
         for key in required:
-            if key not in data:
+            if key not in info:
                 result.append(Diagnostic(rel, "warning", f"缺少字段 {key}"))
-        deps = data.get("dependencies")
-        if not isinstance(deps, list) or any(not isinstance(item, str) for item in deps):
+        deps = info.get("dependencies")
+        if not isinstance(deps, list) or any(
+            not isinstance(item, str) for item in cast(list[object], deps)
+        ):
             result.append(Diagnostic(rel, "error", "dependencies 必须是字符串数组"))
         return result or [Diagnostic(rel, "info", "info.json 正常")]
     return []
@@ -441,10 +462,23 @@ def _kl_diagnostics(rel: str, content: str, root: Path | None = None) -> list[Di
     mode = "standard" if rel.lower().endswith(".s") else "card"
     standard = load_standard(root)
     result = analyze_s(content, mode=mode, standard=standard)
-    diagnostics = [
-        Diagnostic(rel, str(item["level"]), str(item["message"]), int(item.get("line") or 0))
-        for item in result["diagnostics"]
-    ]
+    raw = result.get("diagnostics")
+    items: list[dict[str, object]] = (
+        cast(list[dict[str, object]], raw) if isinstance(raw, list) else []
+    )
+    diagnostics: list[Diagnostic] = []
+    for item in items:
+        level = item.get("level")
+        message = item.get("message")
+        line = item.get("line")
+        diagnostics.append(
+            Diagnostic(
+                rel,
+                level if isinstance(level, str) else "info",
+                message if isinstance(message, str) else str(message),
+                line if isinstance(line, int) else 0,
+            )
+        )
     if not diagnostics:
         diagnostics.append(Diagnostic(rel, "info", "KL 语法正常"))
     return diagnostics
@@ -463,6 +497,7 @@ def validate_content(root: Path, rel: str, content: str) -> list[dict[str, Any]]
     """
     path = root / rel
     suffix = path.suffix.lower()
+    diagnostics: list[Diagnostic]
     if suffix == ".py":
         diagnostics = _python_diagnostics(path, rel, content)
     elif suffix == ".json":
