@@ -269,5 +269,8 @@ const container = document.getElementById('picture');
                     window.removeEventListener('mouseup', pointerUpHandler);
                 }
             });
+
+            // 供父页面同步卡图后重新居中
+            window.kardsForgeResetImage = onImageLoad;
 			
 });

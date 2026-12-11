@@ -35,10 +35,8 @@ const attack = document.getElementById("attack");
 const defense = document.getElementById("defense");
 const EditButton = document.getElementById("EditButton");
 
-function onTypeClick()
+function applyType()
 {
-	cur_type++;
-	if (cur_type >= types.length) cur_type = 0;
 	if (cur_type == 3 || cur_type == 4)
 	{
 		faction.src = "images/faction_flight/" + factions[cur_faction] + ".png";
@@ -94,24 +92,63 @@ function onTypeClick()
 	type.src = "images/type/" + types[cur_type] + ".png";
 }
 
+function onTypeClick()
+{
+	cur_type++;
+	if (cur_type >= types.length) cur_type = 0;
+	applyType();
+}
+
+function setTypeByName(value)
+{
+	var index = types.indexOf(value);
+	if (index < 0) return;
+	cur_type = index;
+	applyType();
+}
+
+function applyRarity()
+{
+	rarity.src = "images/rarity/" + raritys[cur_rarity] + ".png";
+}
+
 function onRarityClick()
 {
 	cur_rarity++;
 	if (cur_rarity >= raritys.length) cur_rarity = 0;
-	rarity.src = "images/rarity/" + raritys[cur_rarity] + ".png";
+	applyRarity();
+}
+
+function setRarityByName(value)
+{
+	var index = raritys.indexOf(value);
+	if (index < 0) return;
+	cur_rarity = index;
+	applyRarity();
+}
+
+function applySet()
+{
+	set.src = "images/set/" + sets[cur_set] + ".png";
 }
 
 function onSetClick()
 {
 	cur_set++;
 	if (cur_set >= sets.length) cur_set = 0;
-	set.src = "images/set/" + sets[cur_set] + ".png";
+	applySet();
 }
 
-function onFactionClick()
+function setSetByName(value)
 {
-	cur_faction++;
-	if (cur_faction >= factions.length) cur_faction = 0;
+	var index = sets.indexOf(value);
+	if (index < 0) return;
+	cur_set = index;
+	applySet();
+}
+
+function applyFaction()
+{
 	var bodycolor = '#000000'
 	switch (factions[cur_faction])
 	{
@@ -172,6 +209,21 @@ function onFactionClick()
 	{
 		faction.src = "images/faction/" + factions[cur_faction] + ".png";
 	}
+}
+
+function onFactionClick()
+{
+	cur_faction++;
+	if (cur_faction >= factions.length) cur_faction = 0;
+	applyFaction();
+}
+
+function setFactionByName(value)
+{
+	var index = factions.indexOf(value);
+	if (index < 0) return;
+	cur_faction = index;
+	applyFaction();
 }
 
 b_text.addEventListener('keydown', function(e) {

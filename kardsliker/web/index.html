@@ -46,10 +46,7 @@
 
       <section class="pane editor-pane">
         <div class="pane-head">
-          <nav class="editor-tabs">
-            <button id="tab-file" class="active" type="button">文件</button>
-            <button id="tab-kl" type="button" hidden>卡牌 KL</button>
-          </nav>
+          <span class="pane-title">文件</span>
           <span id="editor-path" class="editor-path">未打开文件</span>
           <button id="btn-json-form" class="small-button" type="button" hidden>傻瓜模式</button>
           <button id="btn-save-file" class="small-button" type="button">保存</button>
@@ -61,17 +58,34 @@
           </div>
           <div id="json-form" class="json-form" hidden></div>
         </div>
-        <div id="panel-kl" class="editor-panel">
-          <textarea id="kl-editor" spellcheck="false"></textarea>
-          <div class="kl-actions">
-            <button id="btn-kl-compile" class="small-button accent" type="button">编译为 .py</button>
-            <button id="btn-kl-check" class="small-button" type="button">校验 KL</button>
-          </div>
-        </div>
         <div id="diagnostics" class="diagnostics">
           <div class="diag-line">校验结果：等待操作</div>
         </div>
       </section>
+
+      <aside class="pane kl-pane">
+        <div class="pane-head">
+          <span class="pane-title">KL</span>
+          <span id="kl-path" class="editor-path">未打开 KL 文件</span>
+          <button id="btn-kl-check" class="small-button" type="button">校验</button>
+          <button id="btn-kl-compile" class="small-button accent" type="button">编译为 .py</button>
+          <button id="btn-kl-save" class="small-button" type="button">保存</button>
+        </div>
+        <div class="kl-main">
+          <div class="code-wrap kl-wrap" id="kl-wrap">
+            <pre id="kl-highlight" class="code-highlight kl-highlight" aria-hidden="true"></pre>
+            <textarea id="kl-editor" spellcheck="false" placeholder="选择 .kl / .s 文件，或点“新建卡牌”"></textarea>
+          </div>
+          <div class="kl-side">
+            <div class="kl-side-head">
+              <span class="pane-label">语法提示</span>
+              <label class="kl-toggle"><input id="kl-guide-toggle" type="checkbox" checked> 速查</label>
+            </div>
+            <div id="kl-palette" class="kl-palette"></div>
+            <div id="kl-fields" class="kl-fields"></div>
+          </div>
+        </div>
+      </aside>
     </main>
 
     <div id="creator" class="creator" hidden>
@@ -128,7 +142,9 @@
                 <label>AT<input id="f-at" type="number" min="0" max="99" value="2"></label>
                 <label>DF<input id="f-df" type="number" min="0" max="99" value="3"></label>
               </div>
+              <label class="file-row">上传卡图<input id="f-art-file" type="file" accept="image/*"></label>
               <label>关键词<input id="f-keywords" placeholder="guard, blitz"></label>
+              <label>相关卡牌<input id="f-related" placeholder="用逗号分隔，可留空，显式声明但不强制使用"></label>
               <label>描述<textarea id="f-text" rows="3">部署：抽 1 张牌。</textarea></label>
               <div class="form-actions">
                 <button type="button" id="btn-gen-kl">生成 KL</button>

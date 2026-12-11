@@ -1,33 +1,28 @@
-"""KardsLiker 的 KL 语言解析骨架。
+"""KardsLiker 的 KL 语言解析入口。
 
-支持两种写法：
+当前推荐写法是 S 方言（见 ``kl_s.py``）：
 
-1. 旧版 card 块：
-    card "示例" { type: infantry, cost: 1 }
-
-2. 声明式 SET_UNIT：
     IMPORT
+        main.common
         kards
-    DEPENDENCIES
-        kards
-    SET_UNIT
-        NAME: "近卫步兵第 8 团"
-        CT/COST: 2
-        OC/OPERATION_COST: 2
-        AT: 3
-        DF: 4
-        TYPE: infantry
-        COUNTRY: SovietUnion/SU
-        RARE: ELITE
-        DESCRIPTION: "..."
-    SET_PROCEDURES
-        { ... }
+
+    CARD
+        name: "示例"
+        cost: 1
+
+    PROCEDURES
+        def a
+            trigger: 部署
+
+旧的 ``card "名字" { ... }`` 与 SET_UNIT 声明仍然兼容，保证老文件能打开。
 """
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 from typing import Any
+
+from kl_s import KLError, parse_s
 
 
 @dataclass
@@ -38,10 +33,6 @@ class Token:
     value: str
     line: int
     column: int
-
-
-class KLError(ValueError):
-    """KL 语法错误。"""
 
 
 KEYWORDS = {"card", "true", "false", "null"}
@@ -551,8 +542,29 @@ def parse_declarations(source: str) -> list[dict[str, Any]]:
     return [card]
 
 
+def looks_like_s(source: str) -> bool:
+    """判断源码是否使用 S 方言。
+
+    S 方言以 CARD/PROCEDURES/STANDARD 段组织；旧版 SET_UNIT 和
+    ``card "名字" {`` 写法优先按旧语法处理。
+
+    Args:
+        source: KL 源码
+
+    Returns:
+        是否按 S 方言解析
+    """
+    if re.search(r"(?im)^\s*SET_UNIT\b", source):
+        return False
+    if re.search(r"(?im)^\s*card\s+\"", source):
+        return False
+    return re.search(r"(?m)^(?:STANDARD|IMPORT|CARD|PROCEDURES)\s*:?\s*$", source) is not None
+
+
 def parse(source: str) -> list[dict[str, Any]]:
     """解析 KL 源码并返回卡牌 AST。"""
+    if looks_like_s(source):
+        return parse_s(source)
     if re.search(r"(?im)^\s*(?:SET_UNIT|IMPORT|DEPENDENCIES|SET_PROCEDURES)\b", source):
         return parse_declarations(source)
     return Parser(tokenize(source)).parse()

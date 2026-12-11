@@ -966,6 +966,7 @@ class Card:
         zone: 所在区域
         deployed_turn: 部署时的回合序号
         acted_turn: 最近一次移动或攻击的回合序号
+        related: 相关卡牌名称列表, 由 mod 显式声明, 核心规则不读取
         addition: 卡牌附加数据, 由 mod 自行解释, 例如老兵档案
     """
 
@@ -992,6 +993,7 @@ class Card:
         sub_type: str = "",
         rarity: Rarity = Rarity.STANDARD,
         addition: dict[str, Any] | None = None,
+        related: list[str] | None = None,
     ) -> None:
         """
         创建卡牌
@@ -1015,6 +1017,7 @@ class Card:
             procedures: 流程列表
             tags: 卡牌自带的标签
             addition: 卡牌附加数据, 由 mod 自行解释, 例如老兵档案
+            related: 相关卡牌名称列表, 由 mod 显式声明, 核心规则不读取
         """
         self.type: CardType = type
         self.addition: dict[str, Any] = dict(addition) if addition is not None else {}
@@ -1040,6 +1043,7 @@ class Card:
         self.art: str = art
         self.heal_self: bool = heal_self
         self.procedures: list[Procedure] = procedures if procedures is not None else []
+        self.related: list[str] = related if related is not None else []
         self.controller: Player = Player.A  # 默认控制者, 进入卡组/手牌/场上时由流程重新指定
         self.owner: Player | None = None
         self.line: "Line | None" = None
@@ -1804,6 +1808,7 @@ class CardData:
         effect: 卡牌效果, 可调用对象或效果数据
         procedures: 流程列表
         tags: 卡牌自带的标签
+        related: 相关卡牌名称列表, 由 mod 显式声明, 核心规则不读取
         addition: 卡牌附加数据, 由 mod 自行解释, 核心规则不读取, 例如老兵档案
     """
     type: CardType
@@ -1828,6 +1833,7 @@ class CardData:
     effect: Any | None = None
     procedures: list[Procedure] = field(default_factory=_empty_procedures)
     tags: list[str] = field(default_factory=_empty_tags)
+    related: list[str] = field(default_factory=_empty_tags)
     sub_type: str = ""
     addition: dict[str, Any] = field(default_factory=_empty_addition)
 
@@ -2025,6 +2031,7 @@ def build_card(data: CardData) -> Card:
         heal_self=data.heal_self,
         procedures=procedures,
         tags=list(data.tags),
+        related=list(data.related),
         card_id=data.card_id,
         sub_type=data.sub_type,
         rarity=data.rare if isinstance(data.rare, Rarity) else Rarity.STANDARD,

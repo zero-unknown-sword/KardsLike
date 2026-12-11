@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from kl import KLError, parse as parse_kl
+from kl_s import analyze_s, load_standard
 
 HERE = Path(__file__).resolve().parent
 INDEX_FILE = HERE / "projects" / "last_workspace.json"
@@ -24,6 +24,42 @@ STANDARD_FILES: dict[str, str] = {
   "description": "",
   "dependencies": []
 }
+""",
+    "main.s": """# main.s —— KL 语法支持库（每个 mod 一份）
+# STANDARD 段登记本文件提供的关键字，CARD 段登记卡牌字段的中文说明。
+
+STANDARD
+    CARD: "卡牌数据"
+    PROCEDURES: "流程定义"
+
+CARD
+    name: "卡牌名称"
+    id: "卡牌 ID（小写字母、数字、下划线）"
+    type: "类型：infantry/tank/artillery/fighter/bomber/order/countermeasure"
+    country: "国家：germany/britain/soviet/usa/japan 等"
+    rarity: "稀有度：standard/limited/special/elite/none"
+    cost: "花费 CT"
+    operation_cost: "行动花费 OC"
+    at: "攻击力 AT"
+    df: "防御力 DF"
+    keywords: "关键词列表，例如 [guard, blitz]"
+    related: "相关卡牌，显式声明，可为空列表"
+    art: "卡图文件名"
+    text: "卡面描述"
+    procedures: "流程名列表，例如 [a, b]"
+""",
+    "kards.s": """# kards.s —— kards 运行时提供的操作（供 KL 提示与高亮）
+
+STANDARD
+    使用时: "触发器：卡牌被使用时"
+    部署: "触发器：单位部署时"
+    亡计: "触发器：单位死亡时"
+    使用的卡牌: "筛选器：使用的那张卡"
+    部署的单位: "筛选器：本次部署的单位"
+    亡计的单位: "筛选器：本次死亡的单位"
+    draw: "执行器：抽牌，例如 draw(敌方卡组)"
+    伤害: "执行器：造成伤害，例如 伤害(3, 敌方总部)"
+    SELF: "常量：这张卡自身"
 """,
     "code/__init__.py": '"""mod 代码入口"""\n',
     "code/cards/__init__.py": '"""卡牌包"""\n',
@@ -38,6 +74,7 @@ TEXT_SUFFIXES = {
     ".md",
     ".txt",
     ".kl",
+    ".s",
     ".css",
     ".js",
     ".html",
@@ -211,6 +248,8 @@ def file_kind(path: Path) -> str:
         return "json"
     if suffix == ".kl":
         return "kl"
+    if suffix == ".s":
+        return "standard"
     if suffix in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif"}:
         return "asset"
     if suffix in TEXT_SUFFIXES:
@@ -388,21 +427,27 @@ def _json_diagnostics(rel: str, content: str) -> list[Diagnostic]:
     return []
 
 
-def _kl_diagnostics(rel: str, content: str) -> list[Diagnostic]:
-    """检查 KL 文件。
+def _kl_diagnostics(rel: str, content: str, root: Path | None = None) -> list[Diagnostic]:
+    """检查 KL / S 文件。
 
     Args:
         rel: 相对路径
         content: 文件内容
+        root: 工作区根目录，用于读取 main.s / kards.s
 
     Returns:
         诊断列表
     """
-    try:
-        parse_kl(content)
-    except KLError as exc:
-        return [Diagnostic(rel, "error", f"KL 语法错误：{exc}")]
-    return [Diagnostic(rel, "info", "KL 语法正常")]
+    mode = "standard" if rel.lower().endswith(".s") else "card"
+    standard = load_standard(root)
+    result = analyze_s(content, mode=mode, standard=standard)
+    diagnostics = [
+        Diagnostic(rel, str(item["level"]), str(item["message"]), int(item.get("line") or 0))
+        for item in result["diagnostics"]
+    ]
+    if not diagnostics:
+        diagnostics.append(Diagnostic(rel, "info", "KL 语法正常"))
+    return diagnostics
 
 
 def validate_content(root: Path, rel: str, content: str) -> list[dict[str, Any]]:
@@ -422,8 +467,8 @@ def validate_content(root: Path, rel: str, content: str) -> list[dict[str, Any]]
         diagnostics = _python_diagnostics(path, rel, content)
     elif suffix == ".json":
         diagnostics = _json_diagnostics(rel, content)
-    elif suffix == ".kl":
-        diagnostics = _kl_diagnostics(rel, content)
+    elif suffix in {".kl", ".s"}:
+        diagnostics = _kl_diagnostics(rel, content, root)
     else:
         diagnostics = []
     return [item.to_dict() for item in diagnostics]
@@ -481,6 +526,13 @@ def validate_workspace(root: Path) -> list[dict[str, Any]]:
             rel = relative(root, path)
             try:
                 result.extend(_json_diagnostics(rel, path.read_text(encoding="utf-8")))
+            except OSError:
+                continue
+    for pattern in ("*.s", "*.kl"):
+        for path in sorted(root.glob(pattern)):
+            rel = relative(root, path)
+            try:
+                result.extend(_kl_diagnostics(rel, path.read_text(encoding="utf-8"), root))
             except OSError:
                 continue
     return [item.to_dict() for item in result]

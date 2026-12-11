@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
 import subprocess
@@ -20,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from kl import KLError, parse as parse_kl
+from kl_s import analyze_s, load_standard
 import workspace
 
 HERE = Path(__file__).resolve().parent
@@ -98,26 +99,91 @@ def _safe_id(value: object) -> str:
     return "".join(char for char in raw if char.isalnum() or char in "_-") or "new_card"
 
 
+def _safe_asset_name(value: object) -> str:
+    """清理上传卡图的文件名，保留扩展名。
+
+    Args:
+        value: 原始文件名
+
+    Returns:
+        只含字母、数字、下划线、短横线和点的安全文件名
+    """
+    raw = str(value or "upload.png").strip().replace("\\", "/").rsplit("/", 1)[-1]
+    cleaned = "".join(char for char in raw if char.isalnum() or char in "_-.")
+    if not cleaned:
+        cleaned = "upload.png"
+    if "." not in cleaned:
+        cleaned += ".png"
+    return cleaned
+
+
+def _string_list(value: object) -> list[str]:
+    """把逗号字符串或列表统一成去空的字符串列表。
+
+    Args:
+        value: 表单字段
+
+    Returns:
+        字符串列表
+    """
+    if isinstance(value, str):
+        items = value.split(",")
+    elif isinstance(value, list):
+        items = [str(item) for item in value]
+    else:
+        return []
+    return [item.strip() for item in items if item and item.strip()]
+
+
+def _kl_value(value: object) -> str:
+    """把 Python 值写成 KL 字面量。
+
+    Args:
+        value: 字段值
+
+    Returns:
+        KL 源码片段
+    """
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, list):
+        return "[" + ", ".join(_kl_value(item) for item in value) + "]"
+    if isinstance(value, int):
+        return str(value)
+    return json.dumps(str(value), ensure_ascii=False)
+
+
 def generate_kl(data: dict[str, object]) -> str:
-    """由卡牌表单生成 KL 源码。"""
-    fields = [
-        ("type", data.get("type", "infantry")),
-        ("country", data.get("country", "soviet")),
-        ("rarity", data.get("rarity", "standard")),
-        ("cost", data.get("cost", 0)),
-        ("operation_cost", data.get("operation_cost", 0)),
-        ("at", data.get("at", 0)),
-        ("df", data.get("df", 0)),
-        ("text", data.get("text", "")),
+    """由卡牌表单生成 S 方言 KL 源码。
+
+    Args:
+        data: 卡牌表单数据
+
+    Returns:
+        KL 源码
+    """
+    keyword_list = _string_list(data.get("keywords") or "")
+    related = _string_list(data.get("related") or "")
+    fields: list[tuple[str, object]] = [
+        ("name", str(data.get("name", "未命名卡牌"))),
+        ("id", _safe_id(data.get("id"))),
+        ("type", str(data.get("type", "infantry"))),
+        ("country", str(data.get("country", "soviet"))),
+        ("rarity", str(data.get("rarity", "standard"))),
+        ("cost", int(data.get("cost", 0) or 0)),
+        ("operation_cost", int(data.get("operation_cost", 0) or 0)),
+        ("at", int(data.get("at", 0) or 0)),
+        ("df", int(data.get("df", 0) or 0)),
+        ("keywords", keyword_list),
+        ("related", related),
+        ("art", str(data.get("art", "") or "")),
+        ("text", str(data.get("text", ""))),
     ]
-    lines = [f'card "{data.get("name", "未命名卡牌")}" {{']
+    lines = ["IMPORT", "    main.common", "    kards", "", "CARD"]
     for key, value in fields:
-        if isinstance(value, str):
-            text = value.replace("\\", "\\\\").replace('"', '\\"')
-            lines.append(f'    {key}: "{text}"')
-        else:
-            lines.append(f"    {key}: {value}")
-    lines.append("}")
+        if key == "keywords" and not value:
+            continue
+        lines.append(f"    {key}: {_kl_value(value)}")
     return "\n".join(lines)
 
 
@@ -131,6 +197,19 @@ def generate_python(data: dict[str, object]) -> str:
     art = str(data.get("art", "") or "")
     art_line = f'    art="{art}",\n' if art else ""
     procedures = str(data.get("procedures", "") or "").strip()
+    keyword_ids = [item.lower() for item in _string_list(data.get("keywords") or "")]
+    keyword_names: list[str] = []
+    keyword_imports = ""
+    for keyword_id in keyword_ids:
+        identifier = "".join(char if char.isalnum() or char == "_" else "_" for char in keyword_id)
+        if not identifier or not identifier[0].isalpha():
+            continue
+        alias = identifier.upper()
+        keyword_imports += f"from mods.kards.code.keywords.{identifier} import KEYWORD as {alias}\n"
+        keyword_names.append(alias)
+    keywords_line = f"    keywords=[{', '.join(keyword_names)}],\n" if keyword_names else ""
+    related = _string_list(data.get("related") or "")
+    related_line = f"    related={json.dumps(related, ensure_ascii=False)},\n"
     procedure_block = ""
     if procedures:
         procedure_block = "\n\n# KL SET_PROCEDURES\n" + "\n".join(
@@ -152,7 +231,7 @@ CARD_DATA = CardData(
     cost={int(data.get("cost", 0) or 0)},
     display_name={json.dumps(name, ensure_ascii=False)},
     text={json.dumps(text, ensure_ascii=False)},
-{art_line}{keywords_line}    rare=Rarity.{rarity_name},
+{art_line}{keywords_line}{related_line}    rare=Rarity.{rarity_name},
     at={int(data.get("at", 0) or 0)},
     df={int(data.get("df", 0) or 0)},
     operation_cost={int(data.get("operation_cost", 0) or 0)},
@@ -245,6 +324,14 @@ def generate_workspace_python(data: dict[str, object]) -> str:
         keyword_imports += f"from mods.kards.code.keywords.{identifier} import KEYWORD as {alias}\n"
         keyword_names.append(alias)
     keywords_line = f"    keywords=[{', '.join(keyword_names)}],\n" if keyword_names else ""
+    related = _string_list(data.get("related") or "")
+    related_line = f"    related={json.dumps(related, ensure_ascii=False)},\n"
+    procedures = str(data.get("procedures", "") or "").strip()
+    procedure_block = ""
+    if procedures:
+        procedure_block = "\n# KL PROCEDURES\n" + "\n".join(
+            "# " + line for line in procedures.splitlines()
+        ) + "\n"
     return f"""# {name}
 import sys
 from pathlib import Path
@@ -264,12 +351,12 @@ CARD_DATA = CardData(
     cost={int(data.get("cost", 0) or 0)},
     display_name={json.dumps(name, ensure_ascii=False)},
     text={json.dumps(text, ensure_ascii=False)},
-{art_line}{keywords_line}    rare=Rarity.{rarity_name},
+{art_line}{keywords_line}{related_line}    rare=Rarity.{rarity_name},
     at={int(data.get("at", 0) or 0)},
     df={int(data.get("df", 0) or 0)},
     operation_cost={int(data.get("operation_cost", 0) or 0)},
 )
-"""
+{procedure_block}"""
 
 
 class KardsLikerHandler(BaseHTTPRequestHandler):
@@ -369,6 +456,18 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
                     "diagnostics": workspace.validate_content(root, relative, content),
                 }
             )
+            return
+        if parsed.path == "/api/ws/asset":
+            root = CURRENT_WORKSPACE
+            relative = parse_qs(parsed.query).get("path", [""])[0]
+            path = workspace.safe_path(root, relative) if root is not None else None
+            if path is None or not path.is_file():
+                self.send_json({"ok": False, "error": "资源不存在"}, 404)
+                return
+            if path.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".bmp"}:
+                self.send_json({"ok": False, "error": "不是图片资源"}, 400)
+                return
+            self.serve_file(path)
             return
         if parsed.path == "/api/keywords":
             self.send_json({"ok": True, "keywords": load_keywords()})
@@ -470,6 +569,42 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
             created = workspace.scaffold(root)
             self.send_json({"ok": True, "created": created, "workspace": self.workspace_payload()})
             return
+        if parsed.path == "/api/ws/asset":
+            root = CURRENT_WORKSPACE
+            if root is None:
+                self.send_json({"ok": False, "error": "没有打开的工作区"}, 400)
+                return
+            if not isinstance(payload, dict):
+                self.send_json({"ok": False, "error": "请求体必须是对象"}, 400)
+                return
+            raw = payload.get("data")
+            if not isinstance(raw, str) or "," not in raw:
+                self.send_json({"ok": False, "error": "需要 data URL"}, 400)
+                return
+            header, encoded = raw.split(",", 1)
+            if "base64" not in header:
+                self.send_json({"ok": False, "error": "只支持 base64 data URL"}, 400)
+                return
+            try:
+                binary = base64.b64decode(encoded)
+            except ValueError:
+                self.send_json({"ok": False, "error": "图片数据损坏"}, 400)
+                return
+            country = _safe_id(payload.get("country") or "neutral")
+            name = _safe_asset_name(payload.get("name"))
+            relative = f"assets/cards/{country}/{name}"
+            path = workspace.safe_path(root, relative)
+            if path is None:
+                self.send_json({"ok": False, "error": "路径不合法"}, 400)
+                return
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(binary)
+            except OSError as exc:
+                self.send_json({"ok": False, "error": f"写入失败: {exc}"}, 400)
+                return
+            self.send_json({"ok": True, "path": relative})
+            return
         if parsed.path == "/api/ws/validate":
             root = CURRENT_WORKSPACE
             if root is None:
@@ -526,17 +661,26 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
             if not isinstance(source, str):
                 self.send_json({"ok": False, "error": "需要 source"}, 400)
                 return
-            try:
-                declarations = parse_kl(source)
-            except KLError as exc:
-                self.send_json({"ok": False, "error": f"KL 语法错误：{exc}"}, 400)
+            standard = load_standard(CURRENT_WORKSPACE)
+            result = analyze_s(source, mode="card", standard=standard)
+            errors = [item for item in result["diagnostics"] if item["level"] == "error"]
+            if errors:
+                self.send_json(
+                    {
+                        "ok": False,
+                        "error": f"KL 语法错误：{errors[0]['message']}",
+                        "diagnostics": result["diagnostics"],
+                    },
+                    400,
+                )
                 return
             items: list[dict[str, object]] = []
-            for declaration in declarations:
+            for declaration in result["cards"]:
                 fields = declaration.get("fields") if isinstance(declaration, dict) else None
                 if not isinstance(fields, dict):
                     continue
                 data = dict(fields)
+                data["procedures"] = str(declaration.get("procedures", "") or "")
                 card_id = _safe_id(data.get("id") or data.get("name"))
                 data["id"] = card_id
                 file_id = card_id[5:] if card_id.startswith("card_") else card_id
@@ -659,15 +803,24 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
             if not isinstance(payload, dict) or not isinstance(payload.get("source"), str):
                 self.send_json({"ok": False, "error": "需要 source"}, 400)
                 return
-            try:
-                result = parse_kl(payload["source"])
-            except KLError as exc:
-                self.send_json({"ok": False, "error": str(exc)}, 400)
-                return
-            warnings = []
-            if result and isinstance(result[0], dict):
-                warnings = result[0].get("warnings", [])
-            self.send_json({"ok": True, "ast": result, "warnings": warnings})
+            mode = "standard" if payload.get("mode") == "standard" else "card"
+            standard = load_standard(CURRENT_WORKSPACE)
+            result = analyze_s(payload["source"], mode=mode, standard=standard)
+            self.send_json(
+                {
+                    "ok": True,
+                    "ast": result["cards"],
+                    "diagnostics": result["diagnostics"],
+                    "standard": standard,
+                    "sections": result["sections"],
+                    "imports": result["imports"],
+                    "fields": result["fields"],
+                    "procedures": {
+                        name: value.get("line", 0)
+                        for name, value in result["procedures"].items()
+                    },
+                }
+            )
             return
         self.send_json({"ok": False, "error": "未知 API"}, 404)
 

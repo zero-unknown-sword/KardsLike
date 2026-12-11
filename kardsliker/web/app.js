@@ -5,12 +5,19 @@ const $ = (id) => document.getElementById(id);
 const state = {
   workspace: null,
   currentPath: "",
-  activeTab: "file",
-  klMode: false,
+  klPath: "",
+  klLanguage: "card",
   jsonMode: false,
   errorLine: 0,
   warnLine: 0,
+  klErrorLines: new Set(),
+  klWarnLines: new Set(),
+  klStandard: null,
+  klFields: {},
   validateTimer: 0,
+  klTimer: 0,
+  creatorTimer: 0,
+  previewTimer: 0,
   expanded: new Set(),
 };
 
@@ -21,6 +28,30 @@ const INFO_LABELS = {
   description: "简介",
   dependencies: "依赖 mod（逗号分隔）",
 };
+
+const CARD_TEMPLATE = `IMPORT
+    main.common
+    kards
+
+CARD
+    name: "新卡牌"
+    id: "card_new_card"
+    type: infantry
+    country: soviet
+    rarity: standard
+    cost: 1
+    operation_cost: 1
+    at: 2
+    df: 3
+    keywords: []
+    related: []
+    text: "描述"`;
+
+const PROCEDURE_TEMPLATE = `PROCEDURES
+    def a
+        trigger: 部署
+        filter: 部署的单位
+        action: draw(敌方卡组)`;
 
 async function api(path, payload, method) {
   const options = { method: method || (payload ? "POST" : "GET"), headers: {} };
@@ -36,7 +67,9 @@ async function api(path, payload, method) {
     data = { ok: false, error: "服务返回无法解析" };
   }
   if (!response.ok || data.ok === false) {
-    throw new Error(data.error || `请求失败 (${response.status})`);
+    const failure = new Error(data.error || `请求失败 (${response.status})`);
+    failure.diagnostics = data.diagnostics || [];
+    throw failure;
   }
   return data;
 }
@@ -50,6 +83,7 @@ function status(text, kind) {
 function showHome() {
   state.workspace = null;
   state.currentPath = "";
+  state.klPath = "";
   $("workspace").hidden = true;
   $("home").hidden = false;
   closeCreator();
@@ -67,6 +101,7 @@ function showWorkspace(workspace) {
   status(missing.length ? `缺少 ${missing.length} 个标准文件` : "工作区已就绪", missing.length ? "warn" : "ok");
   renderTree(workspace.tree || []);
   renderDiagnostics(workspace.diagnostics || []);
+  loadKlGuide();
 }
 
 function renderTree(nodes, host) {
@@ -79,7 +114,7 @@ function buildTree(nodes) {
   const fragment = document.createDocumentFragment();
   for (const node of nodes) {
     const row = document.createElement("div");
-    row.className = `tree-row ${node.type}`;
+    row.className = `tree-row ${node.type}${node.kind ? ` kind-${node.kind}` : ""}`;
     row.dataset.path = node.path;
     if (node.type === "dir") {
       const expanded = state.expanded.has(node.path);
@@ -104,7 +139,8 @@ function buildTree(nodes) {
       fragment.appendChild(row);
       fragment.appendChild(children);
     } else {
-      const icon = node.kind === "asset" ? "▣" : node.kind === "card" ? "🂠" : "·";
+      const icon =
+        node.kind === "asset" ? "▣" : node.kind === "card" ? "🂠" : node.kind === "kl" || node.kind === "standard" ? "s" : "·";
       row.textContent = `${icon} ${node.name}`;
       row.title = `${node.path} (${node.kind || "file"})`;
       row.addEventListener("click", () => openFile(node.path));
@@ -120,21 +156,6 @@ function activeRow(path) {
   if (row) row.classList.add("active");
 }
 
-function setKlMode(enabled) {
-  state.klMode = enabled;
-  $("tab-kl").hidden = !enabled;
-  if (!enabled && state.activeTab === "kl") switchTab("file");
-}
-
-function switchTab(name) {
-  if (name === "kl" && !state.klMode) return;
-  state.activeTab = name;
-  $("tab-file").classList.toggle("active", name === "file");
-  $("tab-kl").classList.toggle("active", name === "kl");
-  $("panel-file").classList.toggle("active", name === "file");
-  $("panel-kl").classList.toggle("active", name === "kl");
-}
-
 async function openFile(path) {
   if (!state.workspace) return;
   activeRow(path);
@@ -142,28 +163,41 @@ async function openFile(path) {
     const data = await api(`/api/ws/file?path=${encodeURIComponent(path)}`);
     state.currentPath = data.path;
     $("editor-path").textContent = data.path;
-    $("file-editor").value = data.content;
     const lower = data.path.toLowerCase();
-    const isKl = lower.endsWith(".kl");
+    const isKl = lower.endsWith(".kl") || lower.endsWith(".s");
     const isJson = lower.endsWith(".json");
-    if (isKl) $("kl-editor").value = data.content;
-    setKlMode(isKl);
-    setJsonMode(isJson && data.content.length <= 150000);
-    $("btn-json-form").hidden = !isJson;
-    $("json-form").hidden = true;
-    switchTab(isKl ? "kl" : "file");
+    if (isKl) {
+      state.klPath = data.path;
+      state.klLanguage = lower.endsWith(".s") ? "standard" : "card";
+      state.currentPath = "";
+      $("kl-path").textContent = data.path;
+      $("kl-editor").value = data.content;
+      $("file-editor").value = "";
+      $("file-editor").placeholder = "KL / S 文件在右侧编辑";
+      setJsonMode(false);
+      $("btn-json-form").hidden = true;
+      $("editor-path").textContent = `${data.path}（右侧）`;
+      renderKlHighlight();
+      scheduleKlCheck(0);
+    } else {
+      $("file-editor").placeholder = "从左侧文件树选择文件";
+      $("file-editor").value = data.content;
+      setJsonMode(isJson && data.content.length <= 150000);
+      $("btn-json-form").hidden = !isJson;
+      $("json-form").hidden = true;
+      if (isJson) scheduleJsonCheck();
+    }
     renderDiagnostics(data.diagnostics || []);
-    if (isJson) scheduleJsonCheck();
   } catch (error) {
     state.currentPath = path;
     $("editor-path").textContent = path;
     $("file-editor").value = `（无法以文本打开，可能是二进制资源）\n${error.message}`;
-    setKlMode(false);
     setJsonMode(false);
     $("btn-json-form").hidden = true;
-    switchTab("file");
   }
 }
+
+/* ---------- JSON 编辑器 ---------- */
 
 function setJsonMode(enabled) {
   state.jsonMode = enabled;
@@ -353,6 +387,326 @@ function applyJsonForm(base) {
   saveCurrent();
 }
 
+/* ---------- KL 编辑器 ---------- */
+
+function highlightKlValue(text) {
+  const pattern = /("(?:\\.|[^"\\])*")|(-?\d+)|([A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*)|(==|!=|>=|<=|\+|-|\*|\/)|\s+|(.)/g;
+  let html = "";
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match[1] !== undefined) {
+      html += `<span class="tok-str">${escapeHtml(match[1])}</span>`;
+    } else if (match[2] !== undefined) {
+      html += `<span class="tok-num">${escapeHtml(match[2])}</span>`;
+    } else if (match[3] !== undefined) {
+      const word = match[3];
+      let cls = "tok-ident";
+      if (word === "true" || word === "false") cls = "tok-bool";
+      else if (word === "SELF") cls = "tok-const";
+      else if (word === "def") cls = "tok-def";
+      else if (word === "lambda" || word === "for") cls = "tok-def";
+      else if (["使用时", "部署", "亡计"].includes(word)) cls = "tok-trigger";
+      else if (["draw", "伤害"].includes(word)) cls = "tok-proc";
+      html += `<span class="${cls}">${escapeHtml(word)}</span>`;
+    } else if (match[4] !== undefined) {
+      html += `<span class="tok-op">${escapeHtml(match[4])}</span>`;
+    } else if (match[5] !== undefined) {
+      html += match[5];
+    } else {
+      const char = match[6];
+      html += /[\[\]{}(),:]/.test(char)
+        ? `<span class="tok-punct">${escapeHtml(char)}</span>`
+        : escapeHtml(char);
+    }
+  }
+  return html;
+}
+
+function highlightKlLine(line, section) {
+  if (!line.length) return "";
+  const commentIndex = findKlComment(line);
+  const body = commentIndex >= 0 ? line.slice(0, commentIndex) : line;
+  const comment = commentIndex >= 0 ? line.slice(commentIndex) : "";
+  let html = "";
+
+  if (section === "IMPORT") {
+    const match = /^(\s*)([A-Za-z_][\w.]*)/.exec(body);
+    if (match) {
+      html = escapeHtml(match[1]) + `<span class="tok-lib">${escapeHtml(match[2])}</span>` + escapeHtml(body.slice(match[0].length));
+    } else {
+      html = escapeHtml(body);
+    }
+  } else if (section === "STANDARD") {
+    const match = /^(\s*)([A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*)(\s*:)?/.exec(body);
+    if (match) {
+      html =
+        escapeHtml(match[1]) +
+        `<span class="tok-lib">${escapeHtml(match[2])}</span>` +
+        (match[3] ? `<span class="tok-punct">${escapeHtml(match[3])}</span>` : "") +
+        highlightKlValue(body.slice(match[0].length));
+    } else {
+      html = highlightKlValue(body);
+    }
+  } else {
+    const header = /^(\s*)(STANDARD|IMPORT|CARD|PROCEDURES)(\s*:?)\s*$/.exec(body);
+    const key = /^(\s*)([A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*)(\s*:)(.*)$/.exec(body);
+    if (header) {
+      const cls = header[2] === "STANDARD" ? "tok-standard" : "tok-section";
+      html = escapeHtml(header[1]) + `<span class="${cls}">${escapeHtml(header[2])}</span>` + escapeHtml(header[3]);
+    } else if (key) {
+      html =
+        escapeHtml(key[1]) +
+        `<span class="tok-key">${escapeHtml(key[2])}</span>` +
+        `<span class="tok-punct">${escapeHtml(key[3])}</span>` +
+        highlightKlValue(key[4]);
+    } else {
+      html = highlightKlValue(body);
+    }
+  }
+
+  if (comment) {
+    html += `<span class="tok-comment">${escapeHtml(comment)}</span>`;
+  }
+  return html;
+}
+
+function findKlComment(line) {
+  let quote = false;
+  let escaped = false;
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === "\\") escaped = true;
+      else if (char === '"') quote = false;
+      continue;
+    }
+    if (char === '"') quote = true;
+    else if (char === "#") return index;
+  }
+  return -1;
+}
+
+function renderKlHighlight() {
+  const text = $("kl-editor").value;
+  const lines = text.split("\n");
+  const parts = [];
+  let section = "";
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const stripped = line.replace(/#.*$/, "").trim();
+    if (/^(STANDARD|IMPORT|CARD|PROCEDURES)\s*:?$/.test(stripped)) {
+      section = stripped.replace(":", "").trim();
+    }
+    let cls = "line";
+    const lineNo = index + 1;
+    if (state.klErrorLines.has(lineNo)) cls += " wavy-red";
+    else if (state.klWarnLines.has(lineNo)) cls += " wavy-yellow";
+    parts.push(`<span class="${cls}">${highlightKlLine(line, section)}</span>`);
+  }
+  $("kl-highlight").innerHTML = parts.join("\n");
+  $("kl-highlight").scrollTop = $("kl-editor").scrollTop;
+  $("kl-highlight").scrollLeft = $("kl-editor").scrollLeft;
+}
+
+function scheduleKlCheck(immediate) {
+  clearTimeout(state.klTimer);
+  state.klTimer = setTimeout(checkKlNow, immediate ? 0 : 420);
+}
+
+async function loadKlGuide() {
+  try {
+    const data = await api("/api/kl", { source: "", mode: "card" });
+    state.klStandard = data.standard;
+    renderKlPalette(data.standard);
+    renderKlFields(data.standard, {});
+  } catch (error) {
+    /* 忽略：语法库加载失败时仍可编辑 */
+  }
+}
+
+async function checkKlNow(silent) {
+  const source = $("kl-editor").value;
+  try {
+    const data = await api("/api/kl", { source, mode: state.klLanguage });
+    state.klStandard = data.standard;
+    state.klFields = data.fields || {};
+    state.klErrorLines.clear();
+    state.klWarnLines.clear();
+    for (const item of data.diagnostics || []) {
+      const line = Number(item.line) || 0;
+      if (!line) continue;
+      if (item.level === "error") state.klErrorLines.add(line);
+      else if (item.level === "warning") state.klWarnLines.add(line);
+    }
+    renderKlHighlight();
+    renderKlPalette(data.standard);
+    renderKlFields(data.standard, state.klFields);
+    const diagnostics = (data.diagnostics || []).map((item) => ({
+      path: state.klPath || "KL",
+      level: item.level,
+      message: item.message,
+      line: item.line,
+    }));
+    renderDiagnostics(diagnostics);
+    if (!silent) {
+      const errors = diagnostics.filter((item) => item.level === "error").length;
+      status(errors ? `KL 有 ${errors} 个错误` : "KL 语法正常", errors ? "error" : "ok");
+    }
+  } catch (error) {
+    renderDiagnostics([{ path: state.klPath || "KL", level: "error", message: error.message }]);
+    state.klErrorLines.clear();
+    renderKlHighlight();
+  }
+}
+
+function renderKlPalette(standard) {
+  const host = $("kl-palette");
+  host.innerHTML = "";
+  const templates = [
+    { label: "卡牌模板", code: CARD_TEMPLATE, cls: "template" },
+    { label: "流程模板", code: PROCEDURE_TEMPLATE, cls: "template" },
+  ];
+  for (const item of templates) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `kl-chip ${item.cls}`;
+    chip.textContent = item.label;
+    chip.title = "插入到光标位置";
+    chip.addEventListener("click", () => insertKlText(item.code));
+    host.appendChild(chip);
+  }
+  const terms = (standard && standard.terms) || [];
+  for (const term of terms) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `kl-chip group-${term.group || "其他"}`;
+    chip.textContent = term.name;
+    chip.title = term.label || "";
+    chip.addEventListener("click", () => insertKlTerm(term));
+    host.appendChild(chip);
+  }
+}
+
+function insertKlTerm(term) {
+  const group = term.group || "";
+  let snippet = term.name;
+  if (group === "触发器") snippet = `trigger: ${term.name}`;
+  else if (group === "筛选器") snippet = `filter: ${term.name}`;
+  else if (group === "执行器") {
+    snippet = term.name === "draw" ? "action: draw(敌方卡组)" : `action: ${term.name}(3, 敌方总部)`;
+  }
+  insertKlText(snippet);
+}
+
+function renderKlFields(standard, fields) {
+  const host = $("kl-fields");
+  host.innerHTML = "";
+  if (!standard || !standard.fields || !standard.fields.length) return;
+  const table = document.createElement("table");
+  table.innerHTML = "<thead><tr><th>键</th><th>说明</th><th>当前值</th></tr></thead>";
+  const body = document.createElement("tbody");
+  for (const field of standard.fields) {
+    const row = document.createElement("tr");
+    const keyCell = document.createElement("td");
+    keyCell.className = "key";
+    keyCell.textContent = field.key;
+    const labelCell = document.createElement("td");
+    labelCell.className = "label";
+    labelCell.textContent = field.label || "";
+    const valueCell = document.createElement("td");
+    const value = fields ? fields[field.key] : undefined;
+    valueCell.textContent = value === undefined ? "" : Array.isArray(value) ? value.join(", ") : String(value);
+    row.append(keyCell, labelCell, valueCell);
+    body.appendChild(row);
+  }
+  table.appendChild(body);
+  host.appendChild(table);
+}
+
+function insertKlText(text) {
+  const textarea = $("kl-editor");
+  const start = textarea.selectionStart;
+  const value = textarea.value;
+  const lineStart = value.lastIndexOf("\n", start - 1) + 1;
+  const line = value.slice(lineStart, start);
+  let insert = text;
+  if (line.trim() !== "") {
+    const indent = /^[ \t]*/.exec(value.slice(lineStart))[0];
+    insert = `\n${indent}${text}`;
+  }
+  textarea.value = value.slice(0, start) + insert + value.slice(textarea.selectionEnd);
+  const cursor = start + insert.length;
+  textarea.selectionStart = cursor;
+  textarea.selectionEnd = cursor;
+  textarea.focus();
+  renderKlHighlight();
+  scheduleKlCheck();
+}
+
+function focusKlLine(line) {
+  const textarea = $("kl-editor");
+  const lines = textarea.value.split("\n");
+  const target = Math.min(Math.max(1, line), lines.length);
+  let position = 0;
+  for (let index = 0; index < target - 1; index += 1) position += lines[index].length + 1;
+  textarea.focus();
+  textarea.selectionStart = position;
+  textarea.selectionEnd = position + (lines[target - 1] || "").length;
+  const lineHeight = 20;
+  textarea.scrollTop = Math.max(0, (target - 3) * lineHeight);
+  $("kl-highlight").scrollTop = textarea.scrollTop;
+}
+
+async function saveKl() {
+  if (!state.workspace || !state.klPath) {
+    status("先在文件树里选一个 .kl / .s 文件", "warn");
+    return;
+  }
+  try {
+    const data = await api("/api/ws/file", { path: state.klPath, content: $("kl-editor").value });
+    renderDiagnostics(data.diagnostics || []);
+    status(`已保存 ${data.path}`, "ok");
+    if (data.workspace) {
+      state.workspace = data.workspace;
+      renderTree(data.workspace.tree || []);
+      activeRow(state.klPath);
+    }
+  } catch (error) {
+    status(`保存失败：${error.message}`, "error");
+  }
+}
+
+async function compileKl() {
+  try {
+    const data = await api("/api/kl/compile", { source: $("kl-editor").value });
+    const items = data.items || [];
+    if (!items.length) throw new Error("KL 中没有可编译的卡牌声明");
+    const first = items[0];
+    const saved = await api("/api/ws/file", { path: first.path, content: first.python });
+    renderDiagnostics(saved.diagnostics || []);
+    if (saved.workspace) showWorkspace(saved.workspace);
+    await openFile(first.path);
+    status(`KL 已编译为 ${first.path}`, "ok");
+  } catch (error) {
+    if (error.diagnostics && error.diagnostics.length) {
+      renderDiagnostics(
+        error.diagnostics.map((item) => ({
+          path: state.klPath || "KL",
+          level: item.level,
+          message: item.message,
+          line: item.line,
+        }))
+      );
+    } else {
+      renderDiagnostics([{ path: "KL", level: "error", message: error.message }]);
+    }
+    status(`编译失败：${error.message}`, "error");
+  }
+}
+
+/* ---------- 诊断 ---------- */
+
 function renderDiagnostics(items) {
   const host = $("diagnostics");
   host.innerHTML = "";
@@ -368,12 +722,16 @@ function renderDiagnostics(items) {
     line.className = `diag-line ${item.level || "info"}`;
     const where = item.path ? `${item.path}${item.line ? `:${item.line}` : ""} ` : "";
     line.textContent = `${where}${item.message}`;
-    if (item.path && item.path.includes(".")) {
+    if (item.path && (item.path === state.klPath || item.path === "KL")) {
+      line.addEventListener("click", () => focusKlLine(Number(item.line) || 1));
+    } else if (item.path && item.path.includes(".")) {
       line.addEventListener("click", () => openFile(item.path));
     }
     host.appendChild(line);
   }
 }
+
+/* ---------- 工作区 ---------- */
 
 async function refreshWorkspace() {
   const data = await api("/api/ws");
@@ -416,7 +774,7 @@ async function openLast() {
 
 async function saveCurrent() {
   if (!state.workspace || !state.currentPath) return;
-  const content = state.activeTab === "kl" && state.klMode ? $("kl-editor").value : $("file-editor").value;
+  const content = $("file-editor").value;
   try {
     const data = await api("/api/ws/file", { path: state.currentPath, content });
     renderDiagnostics(data.diagnostics || []);
@@ -474,6 +832,7 @@ function openCreator() {
   if (!state.workspace) return;
   $("creator").hidden = false;
   $("creator-kl").value = "";
+  setTimeout(syncCardFace, 60);
 }
 
 function closeCreator() {
@@ -492,18 +851,88 @@ function formData() {
     at: Number($("f-at").value || 0),
     df: Number($("f-df").value || 0),
     keywords: $("f-keywords").value,
+    related: $("f-related").value,
     art: $("f-art").value.trim(),
     text: $("f-text").value,
   };
 }
 
-async function generateKlPreview() {
+function forgeWindow() {
+  const frame = $("forge-frame");
+  try {
+    return frame && frame.contentWindow ? frame.contentWindow : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function artUrl(data) {
+  const art = (data.art || "").trim();
+  if (!art) return "";
+  if (/^(https?:|data:|blob:)/.test(art)) return art;
+  const path = art.startsWith("assets/") ? art : `assets/cards/${data.country}/${art}`;
+  return `/api/ws/asset?path=${encodeURIComponent(path)}`;
+}
+
+function syncCardFace() {
+  const win = forgeWindow();
+  if (!win || typeof win.kardsForgeApply !== "function") return;
+  const data = formData();
+  try {
+    win.kardsForgeApply({
+      name: data.name,
+      text: data.text,
+      cost: data.cost,
+      operation_cost: data.operation_cost,
+      at: data.at,
+      df: data.df,
+      type: data.type,
+      faction: data.country,
+      rarity: data.rarity,
+      image: artUrl(data),
+    });
+  } catch (error) {
+    /* 忽略：卡面还没加载完 */
+  }
+}
+
+function scheduleCardFace() {
+  clearTimeout(state.creatorTimer);
+  state.creatorTimer = setTimeout(syncCardFace, 120);
+  clearTimeout(state.previewTimer);
+  state.previewTimer = setTimeout(() => generateKlPreview(true), 260);
+}
+
+async function uploadArt(file) {
+  if (!file || !state.workspace) return;
+  try {
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error || new Error("读取图片失败"));
+      reader.readAsDataURL(file);
+    });
+    const data = await api("/api/ws/asset", {
+      name: file.name,
+      country: $("f-country").value,
+      data: dataUrl,
+    });
+    const name = data.path.split("/").pop();
+    $("f-art").value = name;
+    syncCardFace();
+    status(`卡图已保存到 ${data.path}`, "ok");
+  } catch (error) {
+    status(`上传失败：${error.message}`, "error");
+  }
+}
+
+async function generateKlPreview(silent) {
   try {
     const data = await api("/api/ws/card", formData());
     $("creator-kl").value = data.kl;
-    status(`KL 已生成（目标 ${data.path}）`, "ok");
+    if (!silent) status(`KL 已生成（目标 ${data.path}）`, "ok");
   } catch (error) {
-    status(`生成失败：${error.message}`, "error");
+    if (!silent) status(`生成失败：${error.message}`, "error");
   }
 }
 
@@ -523,39 +952,7 @@ async function generatePython() {
   }
 }
 
-/* ---------- KL ---------- */
-
-async function checkKl() {
-  try {
-    const data = await api("/api/kl", { source: $("kl-editor").value });
-    const diagnostics = [{ path: "KL", level: "info", message: "KL 语法正常" }];
-    for (const warning of data.warnings || []) {
-      diagnostics.push({ path: "KL", level: "warning", message: String(warning) });
-    }
-    renderDiagnostics(diagnostics);
-    status("KL 校验通过", "ok");
-  } catch (error) {
-    renderDiagnostics([{ path: "KL", level: "error", message: error.message }]);
-    status("KL 校验失败", "error");
-  }
-}
-
-async function compileKl() {
-  try {
-    const data = await api("/api/kl/compile", { source: $("kl-editor").value });
-    const items = data.items || [];
-    if (!items.length) throw new Error("KL 中没有可编译的卡牌声明");
-    const first = items[0];
-    const saved = await api("/api/ws/file", { path: first.path, content: first.python });
-    renderDiagnostics(saved.diagnostics || []);
-    if (saved.workspace) showWorkspace(saved.workspace);
-    await openFile(first.path);
-    status(`KL 已编译为 ${first.path}`, "ok");
-  } catch (error) {
-    renderDiagnostics([{ path: "KL", level: "error", message: error.message }]);
-    status(`编译失败：${error.message}`, "error");
-  }
-}
+/* ---------- 绑定 ---------- */
 
 function bind() {
   $("btn-open").addEventListener("click", () => openWorkspace());
@@ -572,6 +969,25 @@ function bind() {
   $("btn-scaffold").addEventListener("click", scaffold);
   $("btn-save-file").addEventListener("click", saveCurrent);
   $("btn-json-form").addEventListener("click", toggleJsonForm);
+  $("btn-kl-check").addEventListener("click", () => checkKlNow(false));
+  $("btn-kl-save").addEventListener("click", saveKl);
+  $("btn-kl-compile").addEventListener("click", compileKl);
+  $("btn-creator-close").addEventListener("click", closeCreator);
+  $("btn-gen-kl").addEventListener("click", () => generateKlPreview(false));
+  $("btn-gen-py").addEventListener("click", generatePython);
+  $("f-art-file").addEventListener("change", (event) => {
+    const file = event.target.files && event.target.files[0];
+    uploadArt(file);
+    event.target.value = "";
+  });
+  $("forge-frame").addEventListener("load", syncCardFace);
+  document.querySelectorAll("#card-form input, #card-form select, #card-form textarea").forEach((element) => {
+    element.addEventListener("input", scheduleCardFace);
+    element.addEventListener("change", scheduleCardFace);
+  });
+  $("kl-guide-toggle").addEventListener("change", (event) => {
+    $("kl-fields").hidden = !event.target.checked;
+  });
   $("file-editor").addEventListener("input", () => {
     if (state.jsonMode) scheduleJsonCheck();
   });
@@ -579,15 +995,16 @@ function bind() {
     $("file-highlight").scrollTop = $("file-editor").scrollTop;
     $("file-highlight").scrollLeft = $("file-editor").scrollLeft;
   });
+  $("kl-editor").addEventListener("input", () => {
+    renderKlHighlight();
+    scheduleKlCheck(false);
+  });
+  $("kl-editor").addEventListener("scroll", () => {
+    $("kl-highlight").scrollTop = $("kl-editor").scrollTop;
+    $("kl-highlight").scrollLeft = $("kl-editor").scrollLeft;
+  });
   $("file-editor").addEventListener("keydown", (event) => insertTab($("file-editor"), event));
   $("kl-editor").addEventListener("keydown", (event) => insertTab($("kl-editor"), event));
-  $("btn-creator-close").addEventListener("click", closeCreator);
-  $("btn-gen-kl").addEventListener("click", generateKlPreview);
-  $("btn-gen-py").addEventListener("click", generatePython);
-  $("btn-kl-check").addEventListener("click", checkKl);
-  $("btn-kl-compile").addEventListener("click", compileKl);
-  $("tab-file").addEventListener("click", () => switchTab("file"));
-  $("tab-kl").addEventListener("click", () => switchTab("kl"));
 }
 
 async function boot() {

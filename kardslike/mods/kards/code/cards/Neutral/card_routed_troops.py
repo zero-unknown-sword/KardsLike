@@ -1,4 +1,4 @@
-﻿"""溃军"""
+"""溃军"""
 
 import sys
 from pathlib import Path
