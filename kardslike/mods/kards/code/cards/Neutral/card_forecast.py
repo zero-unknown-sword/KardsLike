@@ -20,7 +20,7 @@ from main import (
     Zone,
 )
 from mods.kards.code.keywords.forecast import KEYWORD as FORECAST
-from mods.kards.code.common import start_climate_choice
+from mods.kards.code.keywords.forecast import start_climate_choice
 
 
 def action(card: Card, event: Event, ground: CombatGround) -> None:

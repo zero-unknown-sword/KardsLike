@@ -19,7 +19,7 @@ from main import (
     Rarity,
 )
 from mods.kards.code.keywords.blitz import KEYWORD as BLITZ
-from mods.kards.code.common import start_climate_choice
+from mods.kards.code.keywords.forecast import start_climate_choice
 
 
 def deployed(card: Card, event: Event, ground: CombatGround) -> bool:

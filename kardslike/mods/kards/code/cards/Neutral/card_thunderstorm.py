@@ -21,7 +21,7 @@ from main import (
     Zone,
 )
 import random
-from mods.kards.code.common import start_climate_choice
+from mods.kards.code.keywords.forecast import start_climate_choice
 
 def action(card: Card, event: Event, ground: CombatGround) -> None:
     """3 点伤害随机分配给敌方目标"""

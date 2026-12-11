@@ -7,7 +7,19 @@ const state = {
   currentPath: "",
   activeTab: "file",
   klMode: false,
+  jsonMode: false,
+  errorLine: 0,
+  warnLine: 0,
+  validateTimer: 0,
   expanded: new Set(),
+};
+
+const INFO_LABELS = {
+  name: "mod 名称",
+  version: "版本",
+  author: "作者",
+  description: "简介",
+  dependencies: "依赖 mod（逗号分隔）",
 };
 
 async function api(path, payload, method) {
@@ -131,18 +143,205 @@ async function openFile(path) {
     state.currentPath = data.path;
     $("editor-path").textContent = data.path;
     $("file-editor").value = data.content;
-    const isKl = data.path.toLowerCase().endsWith(".kl");
+    const lower = data.path.toLowerCase();
+    const isKl = lower.endsWith(".kl");
+    const isJson = lower.endsWith(".json");
     if (isKl) $("kl-editor").value = data.content;
     setKlMode(isKl);
+    setJsonMode(isJson && data.content.length <= 150000);
+    $("btn-json-form").hidden = lower !== "info.json";
+    $("json-form").hidden = true;
     switchTab(isKl ? "kl" : "file");
     renderDiagnostics(data.diagnostics || []);
+    if (isJson) scheduleJsonCheck();
   } catch (error) {
     state.currentPath = path;
     $("editor-path").textContent = path;
     $("file-editor").value = `（无法以文本打开，可能是二进制资源）\n${error.message}`;
     setKlMode(false);
+    setJsonMode(false);
+    $("btn-json-form").hidden = true;
     switchTab("file");
   }
+}
+
+function setJsonMode(enabled) {
+  state.jsonMode = enabled;
+  $("file-wrap").classList.toggle("json-mode", enabled);
+  if (!enabled) {
+    $("file-highlight").textContent = "";
+    state.errorLine = 0;
+    state.warnLine = 0;
+  } else {
+    renderHighlight();
+  }
+}
+
+function escapeHtml(text) {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+function highlightLine(line) {
+  const pattern = /("(?:\\.|[^"\\])*")(\s*:)?|(-?\d+(?:\.\d+)?)|\b(true|false|null)\b/g;
+  let html = "";
+  let last = 0;
+  let match;
+  while ((match = pattern.exec(line)) !== null) {
+    html += escapeHtml(line.slice(last, match.index));
+    const token = match[0];
+    if (match[1] !== undefined && match[2] !== undefined) {
+      html += `<span class="tok-key">${escapeHtml(match[1])}</span>${escapeHtml(match[2])}`;
+    } else if (match[1] !== undefined) {
+      html += `<span class="tok-str">${escapeHtml(token)}</span>`;
+    } else if (match[3] !== undefined) {
+      html += `<span class="tok-num">${escapeHtml(token)}</span>`;
+    } else {
+      html += `<span class="tok-bool">${escapeHtml(token)}</span>`;
+    }
+    last = match.index + token.length;
+  }
+  html += escapeHtml(line.slice(last));
+  return html;
+}
+
+function renderHighlight() {
+  if (!state.jsonMode) return;
+  const text = $("file-editor").value;
+  const lines = text.split("\n");
+  const parts = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const lineNo = index + 1;
+    let cls = "line";
+    if (state.errorLine === lineNo) cls += " wavy-red";
+    else if (state.warnLine === lineNo) cls += " wavy-yellow";
+    parts.push(`<span class="${cls}">${highlightLine(lines[index])}</span>`);
+  }
+  $("file-highlight").innerHTML = parts.join("\n");
+  $("file-highlight").scrollTop = $("file-editor").scrollTop;
+  $("file-highlight").scrollLeft = $("file-editor").scrollLeft;
+}
+
+function jsonErrorLine(text) {
+  try {
+    JSON.parse(text);
+    return 0;
+  } catch (error) {
+    const message = String(error.message || "");
+    const position = /position (\d+)/.exec(message);
+    if (position) {
+      return text.slice(0, Number(position[1])).split("\n").length;
+    }
+    const line = /line (\d+)/.exec(message);
+    return line ? Number(line[1]) : 0;
+  }
+}
+
+function scheduleJsonCheck() {
+  if (!state.jsonMode) return;
+  state.errorLine = jsonErrorLine($("file-editor").value);
+  state.warnLine = 0;
+  renderHighlight();
+  clearTimeout(state.validateTimer);
+  state.validateTimer = setTimeout(checkJsonNow, 320);
+}
+
+async function checkJsonNow() {
+  if (!state.jsonMode || !state.workspace || !state.currentPath) return;
+  try {
+    const data = await api("/api/ws/validate", {
+      path: state.currentPath,
+      content: $("file-editor").value,
+    });
+    const diagnostics = data.diagnostics || [];
+    renderDiagnostics(diagnostics);
+    const error = diagnostics.find((item) => item.level === "error" && Number(item.line) > 0);
+    const warning = diagnostics.find((item) => item.level === "warning" && Number(item.line) > 0);
+    state.errorLine = error ? Number(error.line) : state.errorLine;
+    state.warnLine = warning ? Number(warning.line) : 0;
+    renderHighlight();
+  } catch (error) {
+    state.warnLine = 0;
+    renderHighlight();
+  }
+}
+
+function insertTab(textarea, event) {
+  if (event.key !== "Tab") return;
+  event.preventDefault();
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  textarea.value = `${textarea.value.slice(0, start)}    ${textarea.value.slice(end)}`;
+  textarea.selectionStart = start + 4;
+  textarea.selectionEnd = start + 4;
+}
+
+function toggleJsonForm() {
+  const form = $("json-form");
+  if (!form.hidden) {
+    form.hidden = true;
+    return;
+  }
+  let data;
+  try {
+    data = JSON.parse($("file-editor").value || "{}");
+  } catch (error) {
+    status("JSON 有语法错误，先修复再切换傻瓜模式", "error");
+    return;
+  }
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    status("这个 JSON 不是对象，无法用表单编辑", "error");
+    return;
+  }
+  const rows = Object.entries(INFO_LABELS);
+  form.innerHTML = "";
+  const table = document.createElement("table");
+  table.innerHTML = "<thead><tr><th>键</th><th>说明</th><th>值</th></tr></thead>";
+  const body = document.createElement("tbody");
+  for (const [key, label] of rows) {
+    const row = document.createElement("tr");
+    const keyCell = document.createElement("td");
+    keyCell.className = "key";
+    keyCell.textContent = key;
+    const labelCell = document.createElement("td");
+    labelCell.textContent = label;
+    const valueCell = document.createElement("td");
+    const input = document.createElement("input");
+    input.id = `json-field-${key}`;
+    const value = data[key];
+    input.value = Array.isArray(value) ? value.join(", ") : value === undefined ? "" : String(value);
+    valueCell.appendChild(input);
+    row.append(keyCell, labelCell, valueCell);
+    body.appendChild(row);
+  }
+  table.appendChild(body);
+  form.appendChild(table);
+  const actions = document.createElement("div");
+  actions.className = "json-form-actions";
+  const apply = document.createElement("button");
+  apply.type = "button";
+  apply.textContent = "应用到文件";
+  apply.className = "small-button accent";
+  apply.addEventListener("click", () => applyJsonForm(data));
+  actions.appendChild(apply);
+  form.appendChild(actions);
+  form.hidden = false;
+}
+
+function applyJsonForm(base) {
+  const data = { ...base };
+  for (const key of Object.keys(INFO_LABELS)) {
+    const input = $(`json-field-${key}`);
+    if (!input) continue;
+    if (key === "dependencies") {
+      data[key] = input.value.split(",").map((item) => item.trim()).filter(Boolean);
+    } else {
+      data[key] = input.value;
+    }
+  }
+  $("file-editor").value = JSON.stringify(data, null, 2);
+  $("json-form").hidden = true;
+  scheduleJsonCheck();
+  saveCurrent();
 }
 
 function renderDiagnostics(items) {
@@ -363,6 +562,16 @@ function bind() {
   $("btn-validate").addEventListener("click", validateWorkspace);
   $("btn-scaffold").addEventListener("click", scaffold);
   $("btn-save-file").addEventListener("click", saveCurrent);
+  $("btn-json-form").addEventListener("click", toggleJsonForm);
+  $("file-editor").addEventListener("input", () => {
+    if (state.jsonMode) scheduleJsonCheck();
+  });
+  $("file-editor").addEventListener("scroll", () => {
+    $("file-highlight").scrollTop = $("file-editor").scrollTop;
+    $("file-highlight").scrollLeft = $("file-editor").scrollLeft;
+  });
+  $("file-editor").addEventListener("keydown", (event) => insertTab($("file-editor"), event));
+  $("kl-editor").addEventListener("keydown", (event) => insertTab($("kl-editor"), event));
   $("btn-creator-close").addEventListener("click", closeCreator);
   $("btn-gen-kl").addEventListener("click", generateKlPreview);
   $("btn-gen-py").addEventListener("click", generatePython);
@@ -376,6 +585,9 @@ async function boot() {
   bind();
   try {
     const data = await api("/api/ws");
+    const last = data.last;
+    $("btn-last").classList.toggle("available", Boolean(last));
+    $("btn-last").title = last ? `上次：${last}` : "还没有可用的上次工作区";
     if (data.workspace) {
       showWorkspace(data.workspace);
       return;

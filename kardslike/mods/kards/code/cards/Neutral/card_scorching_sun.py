@@ -20,7 +20,7 @@ from main import (
     Rarity,
     Zone,
 )
-from mods.kards.code.common import start_climate_choice
+from mods.kards.code.keywords.forecast import start_climate_choice
 
 def action(card: Card, event: Event, ground: CombatGround) -> None:
     """将手中所有单位加入战场并压制"""

@@ -12,6 +12,8 @@ _ROOT = Path(__file__).resolve().parents[3]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from typing import Callable
+
 from main import (
     Card,
     CardData,
@@ -19,6 +21,8 @@ from main import (
     Country,
     DECK_COUNTRY_HOOKS,
     DEPLOY_FALLBACK_HOOKS,
+    Event,
+    EventType,
     Player,
 )
 
@@ -61,3 +65,58 @@ def deck_country_exile(
 
 if deck_country_exile not in DECK_COUNTRY_HOOKS:
     DECK_COUNTRY_HOOKS.append(deck_country_exile)
+
+
+def add_turn_hook(
+    ground: CombatGround,
+    player: Player,
+    trigger: int,
+    handler: Callable[[Event, CombatGround], None],
+    cleanup: Callable[[], None] | None = None,
+) -> None:
+    """添加只持续到本回合结束的钩子。
+
+    Args:
+        ground: 战斗全局参数
+        player: 生效玩家
+        trigger: 监听事件
+        handler: 事件处理函数
+        cleanup: 清理函数
+    """
+    def on_end(event: Event, ground: CombatGround) -> None:
+        if event.player is not player:
+            return
+        handlers = ground.hooks.get(trigger, [])
+        if handler in handlers:
+            handlers.remove(handler)
+        end_handlers = ground.hooks.get(EventType.TURN_END, [])
+        if on_end in end_handlers:
+            end_handlers.remove(on_end)
+        if cleanup is not None:
+            cleanup()
+
+    ground.add_hook(trigger, handler)
+    ground.add_hook(EventType.TURN_END, on_end)
+
+
+def add_end_cleanup(
+    ground: CombatGround,
+    player: Player,
+    cleanup: Callable[[], None],
+) -> None:
+    """只在本回合结束时执行一次清理。
+
+    Args:
+        ground: 战斗全局参数
+        player: 生效玩家
+        cleanup: 清理函数
+    """
+    def on_end(event: Event, ground: CombatGround) -> None:
+        if event.player is not player:
+            return
+        end_handlers = ground.hooks.get(EventType.TURN_END, [])
+        if on_end in end_handlers:
+            end_handlers.remove(on_end)
+        cleanup()
+
+    ground.add_hook(EventType.TURN_END, on_end)

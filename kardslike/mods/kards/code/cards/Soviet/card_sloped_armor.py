@@ -21,7 +21,7 @@ from main import (
     Zone,
     cards,
 )
-from mods.kards.code.common import add_end_cleanup
+from mods.kards.code.hooks import add_end_cleanup
 
 
 def target_valid(target: Card, player: Player, ground: CombatGround) -> bool:

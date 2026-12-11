@@ -20,7 +20,7 @@ from main import (
     Rarity,
     Zone,
 )
-from mods.kards.code.common import start_climate_choice
+from mods.kards.code.keywords.forecast import start_climate_choice
 
 def action(card: Card, event: Event, ground: CombatGround) -> None:
     """双方移除手中或场上花费最高的 2 张卡"""

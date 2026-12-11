@@ -9,7 +9,7 @@ if str(_ROOT) not in sys.path:
 from main import CardData, CardType, Country, Rarity
 
 from main import CombatGround, Card, Event, EventType, Procedure
-from mods.kards.code.common import add_end_cleanup
+from mods.kards.code.hooks import add_end_cleanup
 
 
 def target_valid(target, player, ground):

@@ -21,7 +21,11 @@ from main import (
     Procedure,
     Rarity,
 )
-from mods.kards.code.common import add_end_cleanup, add_turn_hook, start_climate_choice
+from mods.kards.code.hooks import (
+    add_end_cleanup,
+    add_turn_hook,
+)
+from mods.kards.code.keywords.forecast import start_climate_choice
 
 def action(card: Card, event: Event, ground: CombatGround) -> None:
     """本回合友方空军 OC=0 且攻击时伤害敌方总部"""

@@ -332,7 +332,15 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         if parsed.path == "/api/ws":
-            self.send_json({"ok": True, "workspace": self.workspace_payload()})
+            last = workspace.load_last()
+            available = bool(last) and Path(last).is_dir()
+            self.send_json(
+                {
+                    "ok": True,
+                    "workspace": self.workspace_payload(),
+                    "last": last if available else None,
+                }
+            )
             return
         if parsed.path == "/api/ws/tree":
             root = CURRENT_WORKSPACE

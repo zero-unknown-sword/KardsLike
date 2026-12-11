@@ -22,7 +22,11 @@ from main import (
     Rarity,
     cards,
 )
-from mods.kards.code.common import add_end_cleanup, add_turn_hook, start_climate_choice
+from mods.kards.code.hooks import (
+    add_end_cleanup,
+    add_turn_hook,
+)
+from mods.kards.code.keywords.forecast import start_climate_choice
 
 def target_valid(target: Card, player: Player, ground: CombatGround) -> bool:
     """目标: 友方单位"""

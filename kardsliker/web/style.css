@@ -270,3 +270,63 @@ textarea { resize: vertical; }
 }
 .pane-label { font-size: 12px; color: var(--muted); }
 .creator-preview textarea { flex: 1; min-height: 90px; font-family: Consolas, monospace; font-size: 12px; }
+
+/* 上次工作区可用时高亮 */
+.big-button.available {
+  border-color: var(--accent);
+  color: #f0dfae;
+  box-shadow: inset 0 0 0 1px rgba(217, 180, 90, 0.35);
+}
+
+/* JSON 编辑器: 高亮层 + 透明输入层 */
+.code-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
+.code-wrap textarea { flex: 1; min-height: 0; }
+
+.code-highlight {
+  display: none;
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 6px 8px;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: pre;
+  word-wrap: normal;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  tab-size: 4;
+  color: var(--text);
+}
+
+.code-wrap.json-mode .code-highlight { display: block; }
+.code-wrap.json-mode textarea {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: #fff;
+}
+
+.code-highlight .tok-str { color: #e0a060; }
+.code-highlight .tok-num { color: #8fd18a; }
+.code-highlight .tok-bool { color: #7fb6e6; }
+.code-highlight .tok-key { color: #6fd6d6; }
+.code-highlight .wavy-red { text-decoration: underline wavy #e07a7a; text-underline-offset: 3px; }
+.code-highlight .wavy-yellow { text-decoration: underline wavy #e0b464; text-underline-offset: 3px; }
+
+/* 傻瓜模式表单 */
+.json-form {
+  border-top: 1px solid var(--line);
+  padding: 8px 10px;
+  max-height: 220px;
+  overflow: auto;
+  background: #151b17;
+  font-size: 12px;
+}
+.json-form table { width: 100%; border-collapse: collapse; }
+.json-form th, .json-form td { text-align: left; padding: 3px 6px; border-bottom: 1px solid #263129; }
+.json-form th { color: var(--muted); font-weight: normal; }
+.json-form td.key { color: #6fd6d6; width: 160px; white-space: nowrap; }
+.json-form input { padding: 3px 6px; }
+.json-form .json-form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; }

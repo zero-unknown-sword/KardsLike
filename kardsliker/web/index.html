@@ -51,10 +51,15 @@
             <button id="tab-kl" type="button" hidden>卡牌 KL</button>
           </nav>
           <span id="editor-path" class="editor-path">未打开文件</span>
+          <button id="btn-json-form" class="small-button" type="button" hidden>傻瓜模式</button>
           <button id="btn-save-file" class="small-button" type="button">保存</button>
         </div>
         <div id="panel-file" class="editor-panel active">
-          <textarea id="file-editor" spellcheck="false" placeholder="从左侧文件树选择文件"></textarea>
+          <div class="code-wrap" id="file-wrap">
+            <pre id="file-highlight" class="code-highlight" aria-hidden="true"></pre>
+            <textarea id="file-editor" spellcheck="false" placeholder="从左侧文件树选择文件"></textarea>
+          </div>
+          <div id="json-form" class="json-form" hidden></div>
         </div>
         <div id="panel-kl" class="editor-panel">
           <textarea id="kl-editor" spellcheck="false"></textarea>

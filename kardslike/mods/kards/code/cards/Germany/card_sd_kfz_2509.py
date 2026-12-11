@@ -18,7 +18,7 @@ from main import (
     Rarity,
     Zone,
 )
-from mods.kards.code.common import add_end_cleanup
+from mods.kards.code.hooks import add_end_cleanup
 
 
 def _draw_buff(card: Card, event: Event, ground: CombatGround) -> bool:
