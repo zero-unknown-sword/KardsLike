@@ -303,10 +303,14 @@ textarea { resize: vertical; }
 .code-wrap.json-mode textarea {
   position: absolute;
   inset: 0;
+  padding: 7px;
+  border: 1px solid transparent;
   background: transparent;
   color: transparent;
   caret-color: #fff;
 }
+
+.code-wrap.json-mode .code-highlight { padding: 8px; }
 
 .code-highlight .tok-str { color: #e0a060; }
 .code-highlight .tok-num { color: #8fd18a; }
