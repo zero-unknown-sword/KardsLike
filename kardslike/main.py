@@ -6144,6 +6144,48 @@ def setup() -> Surface:
     return screen
 
 
+_CN_FONT_FILES: tuple[str, ...] = ("msyh.ttc", "msyhbd.ttc", "simhei.ttf", "simsun.ttc")
+"""常见的中文字体文件名, 按优先级排列"""
+
+_CN_FONT_PATH: str | None = None
+"""解析到的中文字体路径"""
+
+_CN_FONT_RESOLVED = False
+"""是否已经尝试解析过中文字体"""
+
+
+def _find_chinese_font() -> str | None:
+    """
+    查找可用的中文字体文件
+
+    优先直接读取 Windows 字体目录, 避免 pygame 扫描注册表时因
+    异常字体项抛出 TypeError; 之后才退回 match_font。
+
+    Returns:
+        字体文件路径, 找不到时为 None
+    """
+    global _CN_FONT_PATH, _CN_FONT_RESOLVED
+    if _CN_FONT_RESOLVED:
+        return _CN_FONT_PATH
+    _CN_FONT_RESOLVED = True
+    windir = os.environ.get("WINDIR", r"C:\Windows")
+    fonts_dir = Path(windir) / "Fonts"
+    for name in _CN_FONT_FILES:
+        candidate = fonts_dir / name
+        if candidate.is_file():
+            _CN_FONT_PATH = str(candidate)
+            return _CN_FONT_PATH
+    for query in ("microsoftyahei", "simhei", "simsun"):
+        try:
+            found = pygame.font.match_font(query)
+        except (TypeError, OSError, ValueError):
+            found = None
+        if found:
+            _CN_FONT_PATH = found
+            return found
+    return None
+
+
 def load_font(size: int) -> Font:
     """
     加载支持中文的字体, 找不到则退回默认字体
@@ -6154,14 +6196,12 @@ def load_font(size: int) -> Font:
     Returns:
         字体对象
     """
-    path: str | None = (
-        pygame.font.match_font("microsoftyahei")
-        or pygame.font.match_font("simhei")
-        or pygame.font.match_font("simsun")
-        or None
-    )
+    path = _find_chinese_font()
     if path is not None:
-        return pygame.font.Font(path, size)
+        try:
+            return pygame.font.Font(path, size)
+        except (OSError, pygame.error):
+            pass
     return pygame.font.Font(None, size)
 
 _STAT_FONT_PATH: Path = Path(__file__).resolve().parent / "mods" / "kards" / "assets" / "font" / "Roboto-Black.ttf"
