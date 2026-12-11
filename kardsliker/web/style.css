@@ -107,6 +107,45 @@ textarea { resize: vertical; }
 .ws-actions { display: flex; align-items: center; gap: 8px; }
 .status { color: var(--muted); font-size: 12px; }
 
+/* 工作区标签页 */
+
+.ws-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 4px 10px 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+.ws-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ws-tab:hover { background: #263129; color: var(--text); }
+.ws-tab.active { background: var(--panel-2); border-color: var(--line); color: #fff; }
+.ws-tab-add { color: var(--accent); }
+.ws-tab-label { overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.ws-tab-close {
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+}
+.ws-tab-close:hover { color: var(--error); background: transparent; }
+
 .ws-main {
   flex: 1;
   min-height: 0;
@@ -208,6 +247,7 @@ textarea { resize: vertical; }
 .kl-wrap textarea {
   position: absolute;
   inset: 0;
+  z-index: 1;
   padding: 7px;
   border: 1px solid transparent;
   background: transparent;
@@ -356,23 +396,22 @@ textarea { resize: vertical; }
 /* ---------- 新建卡牌弹层 ---------- */
 
 .creator {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  background: rgba(0, 0, 0, 0.62);
-  display: grid;
-  place-items: center;
-  padding: 3vh 3vw;
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  background: var(--bg);
+  padding: 0;
 }
 
 .creator-box {
-  width: min(1800px, 98vw);
-  height: min(900px, 96vh);
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  border: none;
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -392,7 +431,7 @@ textarea { resize: vertical; }
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 440px minmax(340px, 33.33%);
+  grid-template-columns: minmax(0, 1fr) 400px minmax(320px, 30%);
   gap: 1px;
   background: var(--line);
 }
@@ -414,6 +453,27 @@ textarea { resize: vertical; }
 .card-form .row label { flex: 1; }
 .card-form .stats input { text-align: center; }
 .field-hint { color: #7c8a80; font-size: 10px; line-height: 1.4; }
+.suggest {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: -4px;
+  padding: 5px;
+  background: #101512;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.suggest button {
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 999px;
+  border-color: #33403a;
+  background: #1b211d;
+}
+.suggest button:hover { border-color: var(--accent); }
+.art-row { display: flex; gap: 6px; }
+.art-row input { flex: 1; min-width: 0; }
+.art-row button { flex: none; padding: 4px 10px; }
 .field-row { display: flex; align-items: center; gap: 8px; }
 .file-status { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .art-preview { display: flex; justify-content: center; padding: 4px; background: #131915; border: 1px solid #263129; border-radius: 6px; }

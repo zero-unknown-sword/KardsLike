@@ -38,7 +38,9 @@
       </div>
     </header>
 
-    <main class="ws-main">
+    <div id="ws-tabs" class="ws-tabs"></div>
+
+    <main class="ws-main" id="ws-main">
       <aside class="pane tree-pane">
         <div class="pane-head">文件树</div>
         <div id="tree" class="tree"></div>
@@ -74,7 +76,7 @@
         <div class="kl-main">
           <div class="code-wrap kl-wrap" id="kl-wrap">
             <pre id="kl-highlight" class="code-highlight kl-highlight" aria-hidden="true"></pre>
-            <textarea id="kl-editor" spellcheck="false" placeholder="选择 .kl / .s 文件，或点“新建卡牌”"></textarea>
+            <textarea id="kl-editor" spellcheck="false" placeholder="选择 .kl / .kls 文件，或点“新建卡牌”"></textarea>
           </div>
           <div class="kl-side">
             <div class="kl-side-head">
@@ -148,7 +150,12 @@
                   <option value="special">特殊</option>
                   <option value="elite">精英</option>
                 </select></label>
-                <label>卡图<input id="f-art" placeholder="test_unit.png"></label>
+                <label>卡图
+                  <span class="art-row">
+                    <input id="f-art" placeholder="test_unit.png">
+                    <button type="button" id="btn-pick-art" class="small-button">导入</button>
+                  </span>
+                </label>
               </div>
               <div class="row stats">
                 <label>CT<input id="f-cost" type="number" min="0" max="99" value="1"></label>
@@ -157,7 +164,6 @@
                 <label>DF<input id="f-df" type="number" min="0" max="99" value="3"></label>
               </div>
               <div class="field-row">
-                <button type="button" id="btn-pick-art" class="small-button">选择卡图</button>
                 <span id="art-status" class="file-status">未选择图片</span>
                 <input id="f-art-file" type="file" accept="image/*" hidden>
               </div>
@@ -165,9 +171,10 @@
                 <img id="art-preview-img" alt="卡图预览">
               </div>
               <label>关键词
-                <input id="f-keywords" placeholder="guard, blitz">
+                <input id="f-keywords" placeholder="guard, blitz" autocomplete="off">
                 <small class="field-hint">关键词不会显示在 DIY 卡面上，只影响规则。</small>
               </label>
+              <div id="keyword-suggest" class="suggest" hidden></div>
               <label>相关卡牌
                 <input id="f-related" placeholder="用逗号分隔，可留空，显式声明但不强制使用">
                 <small class="field-hint">只写名字，下面会显示能匹配到的卡面。</small>

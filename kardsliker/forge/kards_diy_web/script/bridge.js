@@ -116,4 +116,13 @@
 	window.kardsForgeApply = apply;
 	window.kardsForgeSetImage = setImage;
 	window.kardsForgeReady = true;
+
+	function fitForge() {
+		var scale = Math.min(window.innerWidth / 560, window.innerHeight / 780, 1);
+		document.body.style.zoom = String(Math.max(scale, 0.4));
+	}
+
+	window.kardsForgeFit = fitForge;
+	window.addEventListener("resize", fitForge);
+	fitForge();
 })();

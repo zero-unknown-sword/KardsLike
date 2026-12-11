@@ -96,6 +96,35 @@ RARITY_MAP = {
     "elite": "ELITE",
     "none": "NONE",
 }
+KL_TYPE_NAMES = {
+    "infantry": "步兵",
+    "tank": "坦克",
+    "artillery": "炮兵",
+    "fighter": "战斗机",
+    "bomber": "轰炸机",
+    "order": "指令",
+    "countermeasure": "反制",
+}
+KL_COUNTRY_NAMES = {
+    "germany": "德国",
+    "britain": "英国",
+    "japan": "日本",
+    "soviet": "苏联",
+    "usa": "美国",
+    "france": "法国",
+    "italy": "意大利",
+    "poland": "波兰",
+    "finland": "芬兰",
+    "anzac": "澳新",
+    "neutral": "中立",
+}
+KL_RARITY_NAMES = {
+    "standard": "标准",
+    "limited": "限定",
+    "special": "特殊",
+    "elite": "精英",
+    "none": "衍生",
+}
 
 
 def _safe_id(value: object) -> str:
@@ -193,23 +222,38 @@ def generate_kl(data: dict[str, object]) -> str:
     keyword_list = _string_list(data.get("keywords") or "")
     related = _string_list(data.get("related") or "")
     fields: list[tuple[str, object]] = [
-        ("name", str(data.get("name", "未命名卡牌"))),
-        ("id", _safe_id(data.get("id"))),
-        ("type", str(data.get("type", "infantry"))),
-        ("country", str(data.get("country", "soviet"))),
-        ("rarity", str(data.get("rarity", "standard"))),
-        ("cost", _as_int(data.get("cost"))),
-        ("operation_cost", _as_int(data.get("operation_cost"))),
-        ("at", _as_int(data.get("at"))),
-        ("df", _as_int(data.get("df"))),
-        ("keywords", keyword_list),
-        ("related", related),
-        ("art", str(data.get("art", "") or "")),
-        ("text", str(data.get("text", ""))),
+        ("名称", str(data.get("name", "未命名卡牌"))),
+        ("编号", _safe_id(data.get("id"))),
+        (
+            "类型",
+            KL_TYPE_NAMES.get(
+                str(data.get("type", "infantry")), str(data.get("type", "infantry"))
+            ),
+        ),
+        (
+            "国家",
+            KL_COUNTRY_NAMES.get(
+                str(data.get("country", "soviet")), str(data.get("country", "soviet"))
+            ),
+        ),
+        (
+            "稀有度",
+            KL_RARITY_NAMES.get(
+                str(data.get("rarity", "standard")), str(data.get("rarity", "standard"))
+            ),
+        ),
+        ("花费", _as_int(data.get("cost"))),
+        ("行动花费", _as_int(data.get("operation_cost"))),
+        ("攻击", _as_int(data.get("at"))),
+        ("防御", _as_int(data.get("df"))),
+        ("关键词", keyword_list),
+        ("相关卡牌", related),
+        ("卡图", str(data.get("art", "") or "")),
+        ("描述", str(data.get("text", ""))),
     ]
-    lines = ["IMPORT", "    main.common", "    kards", "", "CARD"]
+    lines = ["导入", "    main.common", "    kards", "", "卡牌"]
     for key, value in fields:
-        if key == "keywords" and not value:
+        if key == "关键词" and not value:
             continue
         lines.append(f"    {key}: {_kl_value(value)}")
     return "\n".join(lines)
@@ -731,7 +775,7 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
                 if not root.is_dir():
                     continue
                 for path in sorted(root.rglob("*")):
-                    if path.is_file() and path.suffix in {".py", ".json", ".md", ".txt", ".kl"}:
+                    if path.is_file() and path.suffix in {".py", ".json", ".md", ".txt", ".kl", ".kls", ".s"}:
                         files.append(str(path.relative_to(PROJECT_ROOT)).replace("\\", "/"))
             self.send_json({"ok": True, "files": files[:1000]})
             return

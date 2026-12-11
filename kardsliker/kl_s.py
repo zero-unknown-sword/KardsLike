@@ -26,8 +26,8 @@ S 方言以声明段组织，缩进决定层级：
 - 流程：``def 名字`` + 缩进字段，支持 ``for n:`` 循环块
 - 表达式：``== + - * /``、函数调用、``lambda:``、``SELF``
 
-``main.s`` 是每个 mod 的语法支持库，``kards.s`` 提供运行时内置操作。
-两者都用 STANDARD 段登记名字，CARD 段登记字段的中文说明。
+``main.kls`` 是每个 mod 的语法支持库，``kards.kls`` 提供运行时内置操作。
+两者都用「标准」段登记名字，「卡牌」段登记字段的中文说明。
 """
 from __future__ import annotations
 
@@ -36,7 +36,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-SECTION_NAMES = {"STANDARD", "IMPORT", "CARD", "PROCEDURES"}
+SECTION_ALIASES = {
+    "STANDARD": "STANDARD",
+    "标准": "STANDARD",
+    "IMPORT": "IMPORT",
+    "导入": "IMPORT",
+    "CARD": "CARD",
+    "卡牌": "CARD",
+    "PROCEDURES": "PROCEDURES",
+    "流程": "PROCEDURES",
+}
+"""段名的中英文写法，统一映射到内部英文名。"""
+
+SECTION_NAMES = set(SECTION_ALIASES)
 SECTION_ORDER = {"STANDARD": 0, "IMPORT": 1, "CARD": 2, "PROCEDURES": 3}
 
 DEFAULT_FIELD_LABELS: dict[str, str] = {
@@ -95,6 +107,34 @@ FIELD_ALIASES: dict[str, str] = {
     "desc": "text",
     "body": "text",
     "procedures": "procedures",
+    "名称": "name",
+    "名字": "name",
+    "编号": "id",
+    "标识": "id",
+    "类型": "type",
+    "国家": "country",
+    "阵营": "country",
+    "稀有度": "rarity",
+    "稀有": "rarity",
+    "花费": "cost",
+    "费用": "cost",
+    "成本": "cost",
+    "行动花费": "operation_cost",
+    "行动费用": "operation_cost",
+    "攻击": "at",
+    "攻击力": "at",
+    "防御": "df",
+    "防御力": "df",
+    "关键词": "keywords",
+    "相关卡牌": "related",
+    "相关": "related",
+    "卡图": "art",
+    "卡面": "art",
+    "描述": "text",
+    "文本": "text",
+    "效果": "text",
+    "流程": "procedures",
+    "流程列表": "procedures",
 }
 
 TEXT_FIELDS = {"name", "id", "text", "art"}
@@ -102,6 +142,18 @@ INTEGER_FIELDS = {"cost": (0, 99), "operation_cost": (0, 9), "at": (0, 99), "df"
 LIST_FIELDS = {"keywords", "related", "procedures"}
 REQUIRED_FIELDS = ("name",)
 RECOMMENDED_FIELDS = ("type", "country", "cost", "related")
+PROCEDURE_KEY_ALIASES = {
+    "触发": "trigger",
+    "触发器": "trigger",
+    "筛选": "filter",
+    "筛选器": "filter",
+    "动作": "action",
+    "执行": "action",
+    "执行器": "action",
+    "条件": "condition",
+    "目标": "target",
+    "备注": "note",
+}
 PROCEDURE_KEYS = {
     "trigger",
     "filter",
@@ -144,38 +196,49 @@ COUNTRY_ALIASES = {
     "ger": "germany",
     "ge": "germany",
     "de": "germany",
+    "德国": "germany",
     "britain": "britain",
     "bri": "britain",
     "uk": "britain",
     "br": "britain",
+    "英国": "britain",
     "soviet": "soviet",
     "sov": "soviet",
     "ussr": "soviet",
     "su": "soviet",
+    "苏联": "soviet",
     "usa": "usa",
     "us": "usa",
     "ame": "usa",
+    "美国": "usa",
     "japan": "japan",
     "jpn": "japan",
     "jp": "japan",
+    "日本": "japan",
     "france": "france",
     "fra": "france",
     "fr": "france",
+    "法国": "france",
     "italy": "italy",
     "ita": "italy",
     "it": "italy",
+    "意大利": "italy",
     "poland": "poland",
     "pol": "poland",
     "pl": "poland",
+    "波兰": "poland",
     "finland": "finland",
     "fin": "finland",
     "fi": "finland",
+    "芬兰": "finland",
     "anzac": "anzac",
     "anz": "anzac",
     "an": "anzac",
+    "澳新": "anzac",
     "neutral": "neutral",
     "neu": "neutral",
     "ne": "neutral",
+    "中立": "neutral",
 }
 RARITY_ALIASES = {
     "standard": "standard",
@@ -568,12 +631,12 @@ def _split_field(text: str, line: int) -> tuple[str, str]:
 
 
 def _section_on_line(text: str) -> str | None:
-    """判断整行是否为段声明，返回段名。"""
-    match = re.fullmatch(r"([A-Za-z_][A-Za-z0-9_]*)\s*:?", text)
+    """判断整行是否为段声明，返回内部段名。"""
+    match = re.fullmatch(r"([A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*)\s*:?", text)
     if not match:
         return None
-    name = match.group(1).upper()
-    return name if name in SECTION_NAMES else None
+    name = match.group(1)
+    return SECTION_ALIASES.get(name.upper(), SECTION_ALIASES.get(name))
 
 
 def _parse_procedure_body(
@@ -620,7 +683,7 @@ def _parse_procedure_body(
             statement["body"] = body
             statements.append(statement)
             continue
-        if stripped.startswith("def "):
+        if stripped.startswith(("def ", "定义 ")):
             diagnostics.append(Diagnostic("error", "流程里不能再定义流程", line_no))
             index += 1
             continue
@@ -630,8 +693,8 @@ def _parse_procedure_body(
             diagnostics.append(Diagnostic("error", exc.message, exc.line))
             index += 1
             continue
-        key_lower = key.lower()
-        if key_lower not in PROCEDURE_KEYS and key not in PROCEDURE_KEYS:
+        canonical_key = PROCEDURE_KEY_ALIASES.get(key, key.lower())
+        if canonical_key not in PROCEDURE_KEYS and key not in PROCEDURE_KEYS:
             diagnostics.append(Diagnostic("warning", f"未知流程字段 {key}", line_no))
         if not value_text:
             diagnostics.append(Diagnostic("error", f"{key} 缺少值", line_no))
@@ -646,7 +709,7 @@ def _parse_procedure_body(
         statements.append(
             {
                 "kind": "field",
-                "key": key,
+                "key": canonical_key,
                 "value": value,
                 "line": line_no,
                 "raw": stripped,
@@ -665,8 +728,8 @@ def analyze_s(
 
     Args:
         source: 源码
-        mode: ``card`` 表示卡牌文件，``standard`` 表示 .s 语法库
-        standard: 由 main.s 得到的字段与内置操作说明
+        mode: ``card`` 表示卡牌文件，``standard`` 表示 .kls 语法库
+        standard: 由 main.kls 得到的字段与内置操作说明
 
     Returns:
         包含 cards / diagnostics / sections / imports / fields / procedures / standard 的字典
@@ -771,7 +834,7 @@ def analyze_s(
                 continue
             if normalized:
                 if mode == "standard":
-                    card_labels[key.lower()] = str(value)
+                    card_labels[normalized] = str(value)
                 else:
                     if normalized in fields:
                         diagnostics.append(
@@ -782,7 +845,10 @@ def analyze_s(
             index += 1
             continue
         if current == "PROCEDURES":
-            def_match = re.fullmatch(r"def\s+([A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*)\s*:?", stripped)
+            def_match = re.fullmatch(
+                r"(?:def|定义)\s+([A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*)\s*:?",
+                stripped,
+            )
             if def_match is None:
                 if ":" in stripped:
                     diagnostics.append(
@@ -904,10 +970,10 @@ def analyze_s(
                     "group": _term_group(item["label"]),
                 }
                 for item in standard_entries
-                if not (item["name"].isupper() and item["name"] in SECTION_NAMES)
+                if not (item["name"] in SECTION_ALIASES)
             ],
             "sections": sorted(
-                {item["name"] for item in standard_entries if item["name"] in SECTION_NAMES}
+                {item["name"] for item in standard_entries if item["name"] in SECTION_ALIASES}
             ),
         }
     else:
@@ -1053,7 +1119,7 @@ def describe_procedure(procedure: dict[str, Any]) -> dict[str, Any]:
 
 def _procedures_text(source: str) -> str:
     """取出 PROCEDURES 段之后的原文，供 Python 注释使用。"""
-    match = re.search(r"(?m)^PROCEDURES\s*:?\s*$", source)
+    match = re.search(r"(?m)^(?:PROCEDURES|流程)\s*:?\s*$", source)
     if match is None:
         return ""
     return source[match.end() :].strip()
@@ -1082,7 +1148,7 @@ def _default_standard() -> dict[str, Any]:
 
 
 def load_standard(root: Path | None) -> dict[str, Any]:
-    """读取工作区里的 main.s 与 kards.s。
+    """读取工作区里的 main.kls 与 kards.kls，兼容旧 .s 文件。
 
     Args:
         root: 工作区根目录，None 时返回默认语法库
@@ -1096,8 +1162,10 @@ def load_standard(root: Path | None) -> dict[str, Any]:
     terms: list[dict[str, Any]] = []
     sections: set[str] = set()
     sources: list[str] = []
-    for name in ("main.s", "kards.s"):
-        path = root / name
+    for primary, legacy in (("main.kls", "main.s"), ("kards.kls", "kards.s")):
+        path = root / primary
+        if not path.is_file():
+            path = root / legacy
         if not path.is_file():
             continue
         try:
@@ -1111,7 +1179,7 @@ def load_standard(root: Path | None) -> dict[str, Any]:
                 fields.append(item)
         terms.extend(standard.get("terms", []))
         sections.update(standard.get("sections", []))
-        sources.append(name)
+        sources.append(path.name)
     if not fields:
         fields = _default_standard()["fields"]
     if not terms:

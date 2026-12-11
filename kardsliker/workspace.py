@@ -25,32 +25,32 @@ STANDARD_FILES: dict[str, str] = {
   "dependencies": []
 }
 """,
-    "main.s": """# main.s —— KL 语法支持库（每个 mod 一份）
-# STANDARD 段登记本文件提供的关键字，CARD 段登记卡牌字段的中文说明。
+    "main.kls": """# main.kls —— KL 语法支持库（每个 mod 一份）
+# 标准段登记本文件提供的关键字，卡牌段登记卡牌字段的中文说明。
 
-STANDARD
-    CARD: "卡牌数据"
-    PROCEDURES: "流程定义"
+标准
+    卡牌: "卡牌数据"
+    流程: "流程定义"
 
-CARD
-    name: "卡牌名称"
-    id: "卡牌 ID（小写字母、数字、下划线）"
-    type: "类型：infantry/tank/artillery/fighter/bomber/order/countermeasure"
-    country: "国家：germany/britain/soviet/usa/japan 等"
-    rarity: "稀有度：standard/limited/special/elite/none"
-    cost: "花费 CT"
-    operation_cost: "行动花费 OC"
-    at: "攻击力 AT"
-    df: "防御力 DF"
-    keywords: "关键词列表，例如 [guard, blitz]"
-    related: "相关卡牌，显式声明，可为空列表"
-    art: "卡图文件名"
-    text: "卡面描述"
-    procedures: "流程名列表，例如 [a, b]"
+卡牌
+    名称: "卡牌名称"
+    编号: "卡牌 ID（小写字母、数字、下划线）"
+    类型: "类型：infantry/tank/artillery/fighter/bomber/order/countermeasure"
+    国家: "国家：germany/britain/soviet/usa/japan 等"
+    稀有度: "稀有度：standard/limited/special/elite/none"
+    花费: "花费 CT"
+    行动花费: "行动花费 OC"
+    攻击: "攻击力 AT"
+    防御: "防御力 DF"
+    关键词: "关键词列表，例如 [guard, blitz]"
+    相关卡牌: "相关卡牌，显式声明，可为空列表"
+    卡图: "卡图文件名"
+    描述: "卡面描述"
+    流程列表: "流程名列表，例如 [a, b]"
 """,
-    "kards.s": """# kards.s —— kards 运行时提供的操作（供 KL 提示与高亮）
+    "kards.kls": """# kards.kls —— kards 运行时提供的操作（供 KL 提示与高亮）
 
-STANDARD
+标准
     使用时: "触发器：卡牌被使用时"
     部署: "触发器：单位部署时"
     亡计: "触发器：单位死亡时"
@@ -68,12 +68,19 @@ STANDARD
 }
 """标准工作区应当存在的空文件及默认内容"""
 
+STANDARD_ALIASES: dict[str, tuple[str, ...]] = {
+    "main.kls": ("main.s",),
+    "kards.kls": ("kards.s",),
+}
+"""旧扩展名兼容：存在这些文件时不再要求新的 .kls"""
+
 TEXT_SUFFIXES = {
     ".py",
     ".json",
     ".md",
     ".txt",
     ".kl",
+    ".kls",
     ".s",
     ".css",
     ".js",
@@ -266,7 +273,7 @@ def file_kind(path: Path) -> str:
         return "json"
     if suffix == ".kl":
         return "kl"
-    if suffix == ".s":
+    if suffix in {".kls", ".s"}:
         return "standard"
     if suffix in {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif"}:
         return "asset"
@@ -347,7 +354,12 @@ def missing_standard(root: Path) -> list[str]:
     Returns:
         缺失文件的相对路径列表
     """
-    return [name for name in STANDARD_FILES if not (root / name).is_file()]
+    return [
+        name
+        for name in STANDARD_FILES
+        if not (root / name).is_file()
+        and not any((root / alias).is_file() for alias in STANDARD_ALIASES.get(name, ()))
+    ]
 
 
 def scaffold(root: Path) -> list[str]:
@@ -362,7 +374,9 @@ def scaffold(root: Path) -> list[str]:
     created: list[str] = []
     for name, content in STANDARD_FILES.items():
         target = root / name
-        if target.is_file():
+        if target.is_file() or any(
+            (root / alias).is_file() for alias in STANDARD_ALIASES.get(name, ())
+        ):
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
@@ -454,12 +468,12 @@ def _kl_diagnostics(rel: str, content: str, root: Path | None = None) -> list[Di
     Args:
         rel: 相对路径
         content: 文件内容
-        root: 工作区根目录，用于读取 main.s / kards.s
+        root: 工作区根目录，用于读取 main.kls / kards.kls
 
     Returns:
         诊断列表
     """
-    mode = "standard" if rel.lower().endswith(".s") else "card"
+    mode = "standard" if rel.lower().endswith((".kls", ".s")) else "card"
     standard = load_standard(root)
     result = analyze_s(content, mode=mode, standard=standard)
     raw = result.get("diagnostics")
@@ -502,7 +516,7 @@ def validate_content(root: Path, rel: str, content: str) -> list[dict[str, Any]]
         diagnostics = _python_diagnostics(path, rel, content)
     elif suffix == ".json":
         diagnostics = _json_diagnostics(rel, content)
-    elif suffix in {".kl", ".s"}:
+    elif suffix in {".kl", ".kls", ".s"}:
         diagnostics = _kl_diagnostics(rel, content, root)
     else:
         diagnostics = []
@@ -563,7 +577,7 @@ def validate_workspace(root: Path) -> list[dict[str, Any]]:
                 result.extend(_json_diagnostics(rel, path.read_text(encoding="utf-8")))
             except OSError:
                 continue
-    for pattern in ("*.s", "*.kl"):
+    for pattern in ("*.kls", "*.s", "*.kl"):
         for path in sorted(root.glob(pattern)):
             rel = relative(root, path)
             try:

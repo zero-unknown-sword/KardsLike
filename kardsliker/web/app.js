@@ -6,6 +6,8 @@ const state = {
   workspace: null,
   currentPath: "",
   klPath: "",
+  openTabs: [],
+  activeTab: null,
   klLanguage: "card",
   jsonMode: false,
   errorLine: 0,
@@ -20,6 +22,8 @@ const state = {
   klAdvancedProcedures: [],
   cardIndex: null,
   cardIndexPromise: null,
+  keywords: null,
+  keywordPromise: null,
   previewTab: "kl",
   faceSignature: "",
   relatedTimer: 0,
@@ -38,29 +42,29 @@ const INFO_LABELS = {
   dependencies: "依赖 mod（逗号分隔）",
 };
 
-const CARD_TEMPLATE = `IMPORT
+const CARD_TEMPLATE = `导入
     main.common
     kards
 
-CARD
-    name: "新卡牌"
-    id: "card_new_card"
-    type: infantry
-    country: soviet
-    rarity: standard
-    cost: 1
-    operation_cost: 1
-    at: 2
-    df: 3
-    keywords: []
-    related: []
-    text: "描述"`;
+卡牌
+    名称: "新卡牌"
+    编号: "card_new_card"
+    类型: infantry
+    国家: soviet
+    稀有度: standard
+    花费: 1
+    行动花费: 1
+    攻击: 2
+    防御: 3
+    关键词: []
+    相关卡牌: []
+    描述: "描述"`;
 
-const PROCEDURE_TEMPLATE = `PROCEDURES
-    def a
-        trigger: 部署
-        filter: 部署的单位
-        action: draw(敌方卡组)`;
+const PROCEDURE_TEMPLATE = `流程
+    定义 a
+        触发: 部署
+        筛选: 部署的单位
+        动作: draw(敌方卡组)`;
 
 const CARD_FIELD_KINDS = {
   name: "text",
@@ -83,6 +87,58 @@ const TRIGGER_FILTER = {
   使用时: "使用的卡牌",
   部署: "部署的单位",
   亡计: "亡计的单位",
+};
+
+const FIELD_KEY_ALIASES = {
+  name: ["name", "名称"],
+  id: ["id", "编号"],
+  type: ["type", "类型"],
+  country: ["country", "国家"],
+  rarity: ["rarity", "稀有度"],
+  cost: ["cost", "花费"],
+  operation_cost: ["operation_cost", "行动花费"],
+  at: ["at", "攻击"],
+  df: ["df", "防御"],
+  keywords: ["keywords", "关键词"],
+  related: ["related", "相关卡牌"],
+  art: ["art", "卡图"],
+  text: ["text", "描述"],
+  procedures: ["procedures", "流程"],
+};
+
+const FIELD_OUTPUT_NAMES = {
+  name: "名称",
+  id: "编号",
+  type: "类型",
+  country: "国家",
+  rarity: "稀有度",
+  cost: "花费",
+  operation_cost: "行动花费",
+  at: "攻击",
+  df: "防御",
+  keywords: "关键词",
+  related: "相关卡牌",
+  art: "卡图",
+  text: "描述",
+  procedures: "流程",
+};
+
+function canonicalFieldKey(key) {
+  for (const [canonical, names] of Object.entries(FIELD_KEY_ALIASES)) {
+    if (names.includes(key)) return canonical;
+  }
+  return key;
+}
+
+const SECTION_ALIASES = {
+  STANDARD: "STANDARD",
+  标准: "STANDARD",
+  IMPORT: "IMPORT",
+  导入: "IMPORT",
+  CARD: "CARD",
+  卡牌: "CARD",
+  PROCEDURES: "PROCEDURES",
+  流程: "PROCEDURES",
 };
 
 const EFFECT_ACTIONS = {
@@ -215,6 +271,8 @@ function showHome() {
   state.workspace = null;
   state.currentPath = "";
   state.klPath = "";
+  state.openTabs = [];
+  state.activeTab = null;
   $("workspace").hidden = true;
   $("home").hidden = false;
   closeCreator();
@@ -222,9 +280,17 @@ function showHome() {
 }
 
 function showWorkspace(workspace) {
+  const sameRoot = Boolean(state.workspace && state.workspace.root === workspace.root);
   state.workspace = workspace;
   state.cardIndex = null;
   state.cardIndexPromise = null;
+  if (!sameRoot) {
+    state.openTabs = [];
+    state.activeTab = null;
+    $("creator").hidden = true;
+    $("ws-main").hidden = false;
+  }
+  renderTabs();
   $("home").hidden = true;
   $("workspace").hidden = false;
   $("ws-name").textContent = workspace.name || "工作区";
@@ -289,19 +355,101 @@ function activeRow(path) {
   if (row) row.classList.add("active");
 }
 
+function tabTitle(path) {
+  return path.split("/").pop() || path;
+}
+
+function ensureTab(path) {
+  if (!state.openTabs.some((tab) => tab.path === path)) {
+    state.openTabs.push({ path, title: tabTitle(path) });
+  }
+}
+
+function renderTabs() {
+  const host = $("ws-tabs");
+  host.innerHTML = "";
+  for (const tab of state.openTabs) {
+    const button = document.createElement("div");
+    button.className = `ws-tab${state.activeTab === tab.path ? " active" : ""}`;
+    button.title = tab.path;
+    const label = document.createElement("span");
+    label.className = "ws-tab-label";
+    label.textContent = tab.title;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "ws-tab-close";
+    close.textContent = "×";
+    close.title = "关闭标签页";
+    close.addEventListener("click", (event) => {
+      event.stopPropagation();
+      closeTab(tab.path);
+    });
+    button.append(label, close);
+    button.addEventListener("click", () => activateTab(tab.path));
+    host.appendChild(button);
+  }
+  const add = document.createElement("button");
+  add.type = "button";
+  add.className = `ws-tab ws-tab-add${state.activeTab === "creator" ? " active" : ""}`;
+  add.textContent = "+ 新建卡牌";
+  add.addEventListener("click", openCreator);
+  host.appendChild(add);
+}
+
+function activateTab(id) {
+  if (id === "creator") {
+    openCreator();
+    return;
+  }
+  state.activeTab = id;
+  $("ws-main").hidden = false;
+  $("creator").hidden = true;
+  renderTabs();
+  openFile(id);
+}
+
+function closeTab(path) {
+  const index = state.openTabs.findIndex((tab) => tab.path === path);
+  if (index < 0) return;
+  state.openTabs.splice(index, 1);
+  if (state.activeTab !== path) {
+    renderTabs();
+    return;
+  }
+  const next = state.openTabs[Math.max(0, index - 1)];
+  if (next) {
+    activateTab(next.path);
+    return;
+  }
+  state.activeTab = null;
+  state.currentPath = "";
+  $("creator").hidden = true;
+  $("ws-main").hidden = false;
+  $("editor-path").textContent = "未打开文件";
+  $("file-editor").value = "";
+  setJsonMode(false);
+  $("btn-json-form").hidden = true;
+  renderTabs();
+}
+
 async function openFile(path) {
   if (!state.workspace) return;
+  state.activeTab = path;
+  ensureTab(path);
+  $("ws-main").hidden = false;
+  $("creator").hidden = true;
+  renderTabs();
   activeRow(path);
   try {
     const data = await api(`/api/ws/file?path=${encodeURIComponent(path)}`);
     state.currentPath = data.path;
     $("editor-path").textContent = data.path;
     const lower = data.path.toLowerCase();
-    const isKl = lower.endsWith(".kl") || lower.endsWith(".s");
+    const isKl = lower.endsWith(".kl") || lower.endsWith(".kls") || lower.endsWith(".s");
     const isJson = lower.endsWith(".json");
     if (isKl) {
       state.klPath = data.path;
-      state.klLanguage = lower.endsWith(".s") ? "standard" : "card";
+      state.klLanguage = lower.endsWith(".s") || lower.endsWith(".kls") ? "standard" : "card";
       state.currentPath = "";
       $("kl-path").textContent = data.path;
       $("kl-editor").value = data.content;
@@ -523,7 +671,7 @@ function applyJsonForm(base) {
 /* ---------- KL 编辑器 ---------- */
 
 function highlightKlValue(text) {
-  const pattern = /("(?:\\.|[^"\\])*")|(-?\d+)|([A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*)|(==|!=|>=|<=|\+|-|\*|\/)|\s+|(.)/g;
+  const pattern = /("(?:\\.|[^"\\])*")|(-?\d+)|([A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*)|(==|!=|>=|<=|\+|-|\*|\/)|(\s+)|(.)/g;
   let html = "";
   let match;
   while ((match = pattern.exec(text)) !== null) {
@@ -536,7 +684,7 @@ function highlightKlValue(text) {
       let cls = "tok-ident";
       if (word === "true" || word === "false") cls = "tok-bool";
       else if (word === "SELF") cls = "tok-const";
-      else if (word === "def") cls = "tok-def";
+      else if (word === "def" || word === "定义") cls = "tok-def";
       else if (word === "lambda" || word === "for") cls = "tok-def";
       else if (["使用时", "部署", "亡计"].includes(word)) cls = "tok-trigger";
       else if (["draw", "伤害"].includes(word)) cls = "tok-proc";
@@ -581,10 +729,10 @@ function highlightKlLine(line, section) {
       html = highlightKlValue(body);
     }
   } else {
-    const header = /^(\s*)(STANDARD|IMPORT|CARD|PROCEDURES)(\s*:?)\s*$/.exec(body);
+    const header = /^(\s*)(STANDARD|IMPORT|CARD|PROCEDURES|标准|导入|卡牌|流程)(\s*:?)\s*$/.exec(body);
     const key = /^(\s*)([A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*)(\s*:)(.*)$/.exec(body);
     if (header) {
-      const cls = header[2] === "STANDARD" ? "tok-standard" : "tok-section";
+      const cls = header[2] === "STANDARD" || header[2] === "标准" ? "tok-standard" : "tok-section";
       html = escapeHtml(header[1]) + `<span class="${cls}">${escapeHtml(header[2])}</span>` + escapeHtml(header[3]);
     } else if (key) {
       html =
@@ -628,9 +776,8 @@ function renderKlHighlight() {
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     const stripped = line.replace(/#.*$/, "").trim();
-    if (/^(STANDARD|IMPORT|CARD|PROCEDURES)\s*:?$/.test(stripped)) {
-      section = stripped.replace(":", "").trim();
-    }
+    const headerName = stripped.replace(":", "").trim();
+    if (SECTION_ALIASES[headerName]) section = SECTION_ALIASES[headerName];
     let cls = "line";
     const lineNo = index + 1;
     if (state.klErrorLines.has(lineNo)) cls += " wavy-red";
@@ -826,8 +973,9 @@ function escapeRegExp(text) {
 }
 
 function serializeKlValue(key, value) {
+  const canonical = canonicalFieldKey(key);
   if (Array.isArray(value)) {
-    const bare = key === "keywords" || key === "procedures";
+    const bare = canonical === "keywords" || canonical === "procedures";
     const items = value.map((item) => {
       const text = String(item);
       if (bare && /^[A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*$/.test(text)) return text;
@@ -837,20 +985,20 @@ function serializeKlValue(key, value) {
   }
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "0";
   if (typeof value === "boolean") return value ? "true" : "false";
-  if (key === "type" || key === "country" || key === "rarity") return String(value);
+  if (canonical === "type" || canonical === "country" || canonical === "rarity") return String(value);
   return JSON.stringify(String(value));
 }
 
 function rewriteCardSection(values) {
   const editor = $("kl-editor");
   const lines = editor.value.split("\n");
-  const headerPattern = /^\s*(STANDARD|IMPORT|CARD|PROCEDURES)\s*:?\s*$/;
+  const headerPattern = /^\s*(STANDARD|IMPORT|CARD|PROCEDURES|标准|导入|卡牌|流程)\s*:?\s*$/;
   const entries = Object.entries(values).filter(([, value]) => value !== undefined);
-  const start = lines.findIndex((line) => /^\s*CARD\s*:?\s*$/.test(line));
+  const start = lines.findIndex((line) => /^\s*(?:CARD|卡牌)\s*:?\s*$/.test(line));
   if (start < 0) {
-    const procedureLine = lines.findIndex((line) => /^\s*PROCEDURES\s*:?\s*$/.test(line));
+    const procedureLine = lines.findIndex((line) => /^\s*(?:PROCEDURES|流程)\s*:?\s*$/.test(line));
     const block = [
-      "CARD",
+      "卡牌",
       ...entries.map(([key, value]) => `    ${key}: ${serializeKlValue(key, value)}`),
     ];
     const at = procedureLine >= 0 ? procedureLine : lines.length;
@@ -863,8 +1011,10 @@ function rewriteCardSection(values) {
     while (end < lines.length && !headerPattern.test(lines[end])) end += 1;
     while (end > start + 1 && lines[end - 1].trim() === "") end -= 1;
     for (const [key, value] of entries) {
-      const pattern = new RegExp(`^\\s*${escapeRegExp(key)}\\s*:`);
-      const rendered = `    ${key}: ${serializeKlValue(key, value)}`;
+      const canonical = canonicalFieldKey(key);
+      const aliases = FIELD_KEY_ALIASES[canonical] || [key];
+      const pattern = new RegExp(`^\\s*(?:${aliases.map(escapeRegExp).join("|")})\\s*:`);
+      const rendered = `    ${key}: ${serializeKlValue(canonical, value)}`;
       let found = -1;
       for (let index = start + 1; index < end; index += 1) {
         if (pattern.test(lines[index])) {
@@ -890,7 +1040,11 @@ function applyKlCardForm() {
     status("卡牌名称不能为空", "error");
     return;
   }
-  rewriteCardSection(values);
+  const output = {};
+  for (const [key, value] of Object.entries(values)) {
+    output[FIELD_OUTPUT_NAMES[key] || key] = value;
+  }
+  rewriteCardSection(output);
   checkKlNow(true);
   status("已写入 CARD 段", "ok");
 }
@@ -1083,10 +1237,10 @@ function applyKlEffects() {
     names.push(name);
     const filter = TRIGGER_FILTER[row.trigger] || "";
     const params = row.args.map(serializeKlArgument).join(", ");
-    blocks.push(`    def ${name}`);
-    blocks.push(`        trigger: ${row.trigger}`);
-    if (filter) blocks.push(`        filter: ${filter}`);
-    blocks.push(`        action: ${row.action}(${params})`);
+    blocks.push(`    定义 ${name}`);
+    blocks.push(`        触发: ${row.trigger}`);
+    if (filter) blocks.push(`        筛选: ${filter}`);
+    blocks.push(`        动作: ${row.action}(${params})`);
   }
   for (const view of state.klAdvancedViews) {
     names.push(view.name);
@@ -1096,8 +1250,8 @@ function applyKlEffects() {
   const editor = $("kl-editor");
   const lines = editor.value.split("\n");
   const headerPattern = /^\s*(STANDARD|IMPORT|CARD|PROCEDURES)\s*:?\s*$/;
-  const section = ["PROCEDURES", ...blocks];
-  const procedureLine = lines.findIndex((line) => /^\s*PROCEDURES\s*:?\s*$/.test(line));
+  const section = ["流程", ...blocks];
+  const procedureLine = lines.findIndex((line) => /^\s*(?:PROCEDURES|流程)\s*:?\s*$/.test(line));
   if (procedureLine < 0) {
     if (lines.length > 0 && lines[lines.length - 1].trim() !== "") lines.push("");
     lines.push(...section);
@@ -1108,7 +1262,7 @@ function applyKlEffects() {
     lines.splice(procedureLine, end - procedureLine, ...section);
   }
   editor.value = lines.join("\n");
-  rewriteCardSection({ procedures: names });
+  rewriteCardSection({ 流程: names });
   checkKlNow(true);
   status(`已写入 ${rows.length} 条效果`, "ok");
 }
@@ -1149,7 +1303,7 @@ function focusKlLine(line) {
 
 async function saveKl() {
   if (!state.workspace || !state.klPath) {
-    status("先在文件树里选一个 .kl / .s 文件", "warn");
+    status("先在文件树里选一个 .kl / .kls 文件", "warn");
     return;
   }
   try {
@@ -1319,7 +1473,10 @@ async function scaffold() {
 
 function openCreator() {
   if (!state.workspace) return;
+  state.activeTab = "creator";
+  $("ws-main").hidden = true;
   $("creator").hidden = false;
+  renderTabs();
   $("creator-kl").value = "";
   $("creator-py").value = "";
   $("preview-path").textContent = "";
@@ -1333,6 +1490,16 @@ function openCreator() {
 
 function closeCreator() {
   $("creator").hidden = true;
+  if (state.activeTab === "creator") {
+    const last = state.openTabs[state.openTabs.length - 1];
+    if (last) {
+      activateTab(last.path);
+      return;
+    }
+    state.activeTab = null;
+    $("ws-main").hidden = false;
+    renderTabs();
+  }
 }
 
 function formData() {
@@ -1400,6 +1567,7 @@ function syncCardFace() {
   if (signature === state.faceSignature) return;
   state.faceSignature = signature;
   try {
+    if (typeof win.kardsForgeFit === "function") win.kardsForgeFit();
     win.kardsForgeApply({
       name: data.name,
       text: data.text,
@@ -1531,6 +1699,78 @@ async function renderRelatedPreview() {
   }
 }
 
+async function loadKeywords() {
+  if (state.keywords) return;
+  if (!state.keywordPromise) {
+    state.keywordPromise = api("/api/keywords").then((data) => {
+      state.keywords = data.keywords || [];
+      return state.keywords;
+    }).catch((error) => {
+      state.keywordPromise = null;
+      throw error;
+    });
+  }
+  await state.keywordPromise;
+}
+
+async function renderKeywordSuggest() {
+  const host = $("keyword-suggest");
+  const input = $("f-keywords");
+  const before = input.value.slice(0, input.selectionStart);
+  const separator = Math.max(before.lastIndexOf(","), before.lastIndexOf("，"));
+  const token = before.slice(separator + 1).trim();
+  if (!token) {
+    host.hidden = true;
+    host.innerHTML = "";
+    return;
+  }
+  try {
+    await loadKeywords();
+  } catch (error) {
+    host.hidden = true;
+    return;
+  }
+  const lowered = token.toLowerCase();
+  const matches = (state.keywords || [])
+    .filter((keyword) => keyword.id.includes(lowered) || keyword.name.includes(token))
+    .slice(0, 12);
+  host.innerHTML = "";
+  if (!matches.length) {
+    host.hidden = true;
+    return;
+  }
+  for (const keyword of matches) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = `${keyword.id} · ${keyword.name}`;
+    button.title = keyword.path || keyword.id;
+    button.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      insertKeyword(keyword.id);
+    });
+    host.appendChild(button);
+  }
+  host.hidden = false;
+}
+
+function insertKeyword(keywordId) {
+  const input = $("f-keywords");
+  const cursor = input.selectionStart;
+  const before = input.value.slice(0, cursor);
+  const after = input.value.slice(input.selectionEnd);
+  const separator = Math.max(before.lastIndexOf(","), before.lastIndexOf("，"));
+  const prefix = before.slice(0, separator + 1);
+  const next = `${prefix}${prefix.trim() ? " " : ""}${keywordId}, ${after.replace(/^\s+/, "")}`;
+  input.value = next;
+  const position = prefix.length + (prefix.trim() ? 1 : 0) + keywordId.length + 2;
+  input.selectionStart = position;
+  input.selectionEnd = position;
+  input.focus();
+  $("keyword-suggest").hidden = true;
+  scheduleCardFace();
+}
+
+
 async function generateKlPreview(silent) {
   if ($("creator").hidden) return;
   try {
@@ -1601,6 +1841,14 @@ function bind() {
   $("f-art").addEventListener("input", updateArtPreview);
   $("f-country").addEventListener("change", updateArtPreview);
   $("f-related").addEventListener("input", scheduleRelatedPreview);
+  $("f-keywords").addEventListener("input", renderKeywordSuggest);
+  $("f-keywords").addEventListener("focus", renderKeywordSuggest);
+  $("f-keywords").addEventListener("click", renderKeywordSuggest);
+  $("f-keywords").addEventListener("blur", () => {
+    setTimeout(() => {
+      $("keyword-suggest").hidden = true;
+    }, 120);
+  });
   $("btn-bold-text").addEventListener("click", wrapBold);
   $("btn-preview-kl").addEventListener("click", () => switchPreview("kl"));
   $("btn-preview-py").addEventListener("click", () => switchPreview("py"));

@@ -558,7 +558,7 @@ def looks_like_s(source: str) -> bool:
         return False
     if re.search(r"(?im)^\s*card\s+\"", source):
         return False
-    return re.search(r"(?m)^(?:STANDARD|IMPORT|CARD|PROCEDURES)\s*:?\s*$", source) is not None
+    return re.search(r"(?m)^(?:STANDARD|IMPORT|CARD|PROCEDURES|标准|导入|卡牌|流程)\s*:?\s*$", source) is not None
 
 
 def parse(source: str) -> list[dict[str, Any]]:
