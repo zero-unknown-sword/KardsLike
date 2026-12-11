@@ -2,119 +2,120 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>KardsLiker</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">KardsLiker <span>mod editor</span></div>
-    <nav class="zone-tabs">
-      <button data-zone="workspace" class="active">工作区</button>
-      <button data-zone="resources">资源区</button>
-      <button data-zone="declarations">声明区</button>
-    </nav>
-    <div class="top-actions">
-      <button id="sync-card">同步卡面</button>
-      <button id="pull-card">从卡面读取</button>
-      <button id="parse-card">解析 KL</button>
-      <button id="save-card">保存声明</button>
-      <div class="status" id="status">就绪</div>
+  <section id="home" class="home">
+    <div class="home-inner">
+      <h1>KardsLiker<span>mod 工作区</span></h1>
+      <p class="home-hint">打开一个 mod 工作区，或新建一个标准结构的工作区。</p>
+      <div class="home-actions">
+        <button id="btn-open" class="big-button">打开工作区</button>
+        <button id="btn-new" class="big-button">新建工作区</button>
+        <button id="btn-last" class="big-button ghost">打开上次的工作区</button>
+      </div>
+      <div id="home-status" class="home-status">就绪</div>
     </div>
-  </header>
+  </section>
 
-  <main>
-    <section id="zone-workspace" class="zone active">
-      <div class="zone-head">
-        <h2>工作区</h2>
-        <nav class="workspace-tabs">
-          <button data-workspace="card" class="active">卡牌</button>
-          <button data-workspace="keyword">关键词</button>
-        </nav>
+  <section id="workspace" class="workspace" hidden>
+    <header class="ws-bar">
+      <button id="btn-home" class="small-button">← 首页</button>
+      <div class="ws-title">
+        <b id="ws-name">工作区</b>
+        <span id="ws-path" class="ws-path"></span>
+        <span id="ws-kind" class="tag"></span>
       </div>
+      <div class="ws-actions">
+        <button id="btn-validate" class="small-button">校验工作区</button>
+        <button id="btn-scaffold" class="small-button">生成标准文件</button>
+        <span id="ws-status" class="status">就绪</span>
+      </div>
+    </header>
 
-      <div id="workspace-card" class="workspace-panel active">
-        <div class="workspace-split">
-          <div class="face-pane">
-            <div class="pane-label">卡面制作</div>
-            <iframe id="forge-frame" title="KARDS DIY" src="/forge/"></iframe>
+    <main class="ws-main">
+      <aside class="pane tree-pane">
+        <div class="pane-head">文件树</div>
+        <div id="tree" class="tree"></div>
+      </aside>
+
+      <section class="pane card-pane">
+        <div class="pane-head">制卡 GUI</div>
+        <form id="card-form" class="card-form" autocomplete="off">
+          <label>名称<input id="f-name" value="测试单位"></label>
+          <label>ID<input id="f-id" value="card_test_unit"></label>
+          <div class="row">
+            <label>类型<select id="f-type">
+              <option value="infantry">步兵</option>
+              <option value="tank">坦克</option>
+              <option value="artillery">火炮</option>
+              <option value="fighter">战斗机</option>
+              <option value="bomber">轰炸机</option>
+              <option value="order">指令</option>
+              <option value="countermeasure">反制</option>
+            </select></label>
+            <label>国家<select id="f-country">
+              <option value="germany">德国</option>
+              <option value="britain">英国</option>
+              <option value="soviet" selected>苏联</option>
+              <option value="usa">美国</option>
+              <option value="japan">日本</option>
+              <option value="italy">意大利</option>
+              <option value="france">法国</option>
+              <option value="poland">波兰</option>
+              <option value="finland">芬兰</option>
+              <option value="anzac">澳新</option>
+              <option value="neutral">中立</option>
+            </select></label>
+            <label>稀有度<select id="f-rarity">
+              <option value="standard">标准</option>
+              <option value="limited">限定</option>
+              <option value="special">特殊</option>
+              <option value="elite">精英</option>
+            </select></label>
           </div>
-          <div class="kl-pane">
-            <div class="pane-label kl-pane-label">
-              KL 流程
-              <span id="kl-status" class="kl-status">就绪</span>
-              <button id="kl-undo" class="kl-history" type="button">撤销</button>
-              <button id="kl-redo" class="kl-history" type="button">重做</button>
-            </div>
-            <div class="kl-editor-wrap">
-              <pre id="kl-highlight" class="kl-highlight" aria-hidden="true"></pre>
-              <div id="kl-suggest" class="kl-suggest" hidden></div>
-              <textarea id="kl-code" spellcheck="false">IMPORT
-    kards
-DEPENDENCIES
-    kards
-SET_UNIT
-    NAME: "测试单位"
-    ID: "card_test_unit"
-    TYPE: INF
-    COUNTRY: SU
-    RARE: STANDARD
-    CT/COST: 1
-    OC/OPERATION_COST: 1
-    AT: 2
-    DF: 3
-    DESCRIPTION: "部署：抽 1 张牌。"</textarea>
-            </div>
-            <div class="kl-hints">
-              字段：NAME 字符串 · CT/COST 整数 0-99 · OC 整数 0-9 · AT/DF 整数 0-99 · TYPE 枚举 · COUNTRY 枚举 · RARE 枚举 · KEYWORDS: [guard]
-            </div>
-            <div id="kl-diagnostics" class="kl-diagnostics">语法检查：等待输入</div>
+          <div class="row stats">
+            <label>CT<input id="f-cost" type="number" min="0" max="99" value="1"></label>
+            <label>OC<input id="f-oc" type="number" min="0" max="9" value="1"></label>
+            <label>AT<input id="f-at" type="number" min="0" max="99" value="2"></label>
+            <label>DF<input id="f-df" type="number" min="0" max="99" value="3"></label>
+          </div>
+          <label>关键词<input id="f-keywords" placeholder="guard, blitz"></label>
+          <label>卡图<input id="f-art" placeholder="test_unit.png"></label>
+          <label>描述<textarea id="f-text" rows="4">部署：抽 1 张牌。</textarea></label>
+          <div class="form-actions">
+            <button type="button" id="btn-gen-kl">生成 KL</button>
+            <button type="button" id="btn-gen-py">生成并保存 Python</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="pane editor-pane">
+        <div class="pane-head">
+          <nav class="editor-tabs">
+            <button id="tab-file" class="active" type="button">文件</button>
+            <button id="tab-kl" type="button">卡牌 KL</button>
+          </nav>
+          <span id="editor-path" class="editor-path">未打开文件</span>
+          <button id="btn-save-file" class="small-button" type="button">保存</button>
+        </div>
+        <div id="panel-file" class="editor-panel active">
+          <textarea id="file-editor" spellcheck="false" placeholder="从左侧文件树选择文件"></textarea>
+        </div>
+        <div id="panel-kl" class="editor-panel">
+          <textarea id="kl-editor" spellcheck="false"></textarea>
+          <div class="kl-actions">
+            <button id="btn-kl-check" class="small-button" type="button">校验 KL</button>
           </div>
         </div>
-      </div>
-
-      <div id="workspace-keyword" class="workspace-panel">
-        <div class="keyword-empty">
-          <h3>关键词工作区</h3>
-          <p>关键词编辑器骨架，后续接入 KL 关键词声明和触发流程。</p>
+        <div id="diagnostics" class="diagnostics">
+          <div class="diag-line">校验结果：等待操作</div>
         </div>
-      </div>
-    </section>
-
-    <section id="zone-resources" class="zone">
-      <div class="zone-head">
-        <h2>资源区</h2>
-        <span id="resource-count">文件</span>
-      </div>
-      <div class="resource-body">
-        <div class="resource-list">
-          <input id="filter" placeholder="筛选文件..." autocomplete="off">
-          <div id="files" class="file-list"></div>
-        </div>
-        <div class="resource-preview">
-          <div class="pane-label">资源预览</div>
-          <pre id="file-view">选择资源文件查看内容。</pre>
-        </div>
-      </div>
-    </section>
-
-    <section id="zone-declarations" class="zone">
-      <div class="zone-head">
-        <h2>声明区</h2>
-        <span id="declaration-target">等待解析</span>
-      </div>
-      <div class="declaration-body">
-        <div id="declaration-meta" class="declaration-meta">
-          <div><b>名称</b><span>-</span></div>
-          <div><b>ID</b><span>-</span></div>
-          <div><b>国家 / 类型</b><span>-</span></div>
-        </div>
-        <pre id="card-code" class="declaration-code">在工作区编写 KL，然后点击“解析 KL”。</pre>
-        <div class="declaration-actions">
-          <button id="write-card">写入 mod</button>
-        </div>
-      </div>
-    </section>
-  </main>
+      </section>
+    </main>
+  </section>
 
   <script src="app.js"></script>
 </body>

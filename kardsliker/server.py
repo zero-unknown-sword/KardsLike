@@ -21,6 +21,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from kl import KLError, parse as parse_kl
+import workspace
 
 HERE = Path(__file__).resolve().parent
 PROJECT_ROOT = HERE.parent
@@ -60,6 +61,7 @@ def safe_file(relative: str) -> Path | None:
 
 
 PROJECTS_DIR = HERE / "projects"
+CURRENT_WORKSPACE: Path | None = None
 CARD_TYPE_MAP = {
     "infantry": "INFANTRY",
     "tank": "TANK",
@@ -207,6 +209,51 @@ def load_keywords() -> list[dict[str, str]]:
     return result
 
 
+def generate_workspace_python(data: dict[str, object]) -> str:
+    """生成适合独立工作区的卡牌 Python 文件。
+
+    以向上查找 main.py 的方式定位游戏根目录, 不依赖固定层级。
+
+    Args:
+        data: 卡牌表单数据
+
+    Returns:
+        Python 源码
+    """
+    country_name, _ = COUNTRY_MAP.get(str(data.get("country", "soviet")), ("SOVIET", "Soviet"))
+    type_name = CARD_TYPE_MAP.get(str(data.get("type", "infantry")), "INFANTRY")
+    rarity_name = RARITY_MAP.get(str(data.get("rarity", "standard")), "STANDARD")
+    name = str(data.get("name", "未命名卡牌"))
+    text = str(data.get("text", ""))
+    art = str(data.get("art", "") or "")
+    art_line = f'    art="{art}",\n' if art else ""
+    return f"""# {name}
+import sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve()
+for _parent in _ROOT.parents:
+    if (_parent / "main.py").is_file():
+        if str(_parent) not in sys.path:
+            sys.path.insert(0, str(_parent))
+        break
+
+from main import CardData, CardType, Country, Rarity
+
+CARD_DATA = CardData(
+    type=CardType.{type_name},
+    country=Country.{country_name},
+    cost={int(data.get("cost", 0) or 0)},
+    display_name={json.dumps(name, ensure_ascii=False)},
+    text={json.dumps(text, ensure_ascii=False)},
+{art_line}    rare=Rarity.{rarity_name},
+    at={int(data.get("at", 0) or 0)},
+    df={int(data.get("df", 0) or 0)},
+    operation_cost={int(data.get("operation_cost", 0) or 0)},
+)
+"""
+
+
 class KardsLikerHandler(BaseHTTPRequestHandler):
     """KardsLiker HTTP 处理器。"""
 
@@ -239,8 +286,64 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def workspace_payload(self) -> dict[str, object] | None:
+        """返回当前工作区快照。"""
+        root = CURRENT_WORKSPACE
+        if root is None or not root.is_dir():
+            return None
+        info = workspace.WorkspaceInfo(
+            root=str(root),
+            name=root.name,
+            kind=workspace.detect_kind(root),
+            tree=workspace.build_tree(root),
+            diagnostics=workspace.validate_workspace(root),
+            missing=workspace.missing_standard(root),
+        )
+        return info.to_dict()
+
+    def open_workspace(self, path: str) -> dict[str, object]:
+        """打开并记录一个工作区。"""
+        global CURRENT_WORKSPACE
+        root = Path(path).expanduser().resolve()
+        if not root.is_dir():
+            return {"ok": False, "error": f"目录不存在: {root}"}
+        CURRENT_WORKSPACE = root
+        workspace.save_last(root)
+        return {"ok": True, "workspace": self.workspace_payload()}
+
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
+        if parsed.path == "/api/ws":
+            self.send_json({"ok": True, "workspace": self.workspace_payload()})
+            return
+        if parsed.path == "/api/ws/tree":
+            root = CURRENT_WORKSPACE
+            if root is None or not root.is_dir():
+                self.send_json({"ok": False, "error": "没有打开的工作区"}, 400)
+                return
+            self.send_json({"ok": True, "tree": workspace.build_tree(root)})
+            return
+        if parsed.path == "/api/ws/file":
+            root = CURRENT_WORKSPACE
+            relative = parse_qs(parsed.query).get("path", [""])[0]
+            path = workspace.safe_path(root, relative) if root is not None else None
+            if root is None or path is None or not path.is_file():
+                self.send_json({"ok": False, "error": "文件不存在或不在工作区"}, 404)
+                return
+            try:
+                content = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                self.send_json({"ok": False, "error": f"读取失败: {exc}"}, 400)
+                return
+            self.send_json(
+                {
+                    "ok": True,
+                    "path": relative,
+                    "content": content,
+                    "diagnostics": workspace.validate_content(root, relative, content),
+                }
+            )
+            return
         if parsed.path == "/api/keywords":
             self.send_json({"ok": True, "keywords": load_keywords()})
             return
@@ -281,11 +384,131 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
             self.send_error(HTTPStatus.NOT_FOUND, "Not found")
 
     def do_POST(self) -> None:
+        global CURRENT_WORKSPACE
         parsed = urlparse(self.path)
         try:
             payload = self.read_json()
         except (ValueError, UnicodeDecodeError) as exc:
             self.send_json({"ok": False, "error": f"JSON 无效: {exc}"}, 400)
+            return
+        if parsed.path == "/api/ws/open":
+            if not isinstance(payload, dict):
+                payload = {}
+            chosen = payload.get("path")
+            if not isinstance(chosen, str) or not chosen.strip():
+                chosen = workspace.pick_folder()
+            if not chosen:
+                self.send_json({"ok": False, "error": "已取消选择"}, 400)
+                return
+            self.send_json(self.open_workspace(chosen))
+            return
+        if parsed.path == "/api/ws/new":
+            if not isinstance(payload, dict):
+                payload = {}
+            parent = payload.get("parent")
+            if not isinstance(parent, str) or not parent.strip():
+                parent = workspace.pick_folder("选择新工作区的存放位置")
+            if not parent:
+                self.send_json({"ok": False, "error": "已取消选择"}, 400)
+                return
+            name = _safe_id(payload.get("name") or "my_mod")
+            root = Path(parent).expanduser().resolve() / name
+            try:
+                root.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                self.send_json({"ok": False, "error": f"创建失败: {exc}"}, 400)
+                return
+            created = workspace.scaffold(root)
+            CURRENT_WORKSPACE = root
+            workspace.save_last(root)
+            self.send_json(
+                {
+                    "ok": True,
+                    "created": created,
+                    "workspace": self.workspace_payload(),
+                }
+            )
+            return
+        if parsed.path == "/api/ws/last":
+            last = workspace.load_last()
+            if not last or not Path(last).is_dir():
+                self.send_json({"ok": False, "error": "没有可用的上次工作区记录"}, 404)
+                return
+            self.send_json(self.open_workspace(last))
+            return
+        if parsed.path == "/api/ws/scaffold":
+            root = CURRENT_WORKSPACE
+            if root is None:
+                self.send_json({"ok": False, "error": "没有打开的工作区"}, 400)
+                return
+            created = workspace.scaffold(root)
+            self.send_json({"ok": True, "created": created, "workspace": self.workspace_payload()})
+            return
+        if parsed.path == "/api/ws/validate":
+            root = CURRENT_WORKSPACE
+            if root is None:
+                self.send_json({"ok": False, "error": "没有打开的工作区"}, 400)
+                return
+            if not isinstance(payload, dict):
+                payload = {}
+            rel = payload.get("path")
+            content = payload.get("content")
+            if isinstance(rel, str) and isinstance(content, str):
+                self.send_json(
+                    {"ok": True, "diagnostics": workspace.validate_content(root, rel, content)}
+                )
+            else:
+                self.send_json({"ok": True, "diagnostics": workspace.validate_workspace(root)})
+            return
+        if parsed.path == "/api/ws/file":
+            root = CURRENT_WORKSPACE
+            if root is None:
+                self.send_json({"ok": False, "error": "没有打开的工作区"}, 400)
+                return
+            if not isinstance(payload, dict):
+                self.send_json({"ok": False, "error": "请求体必须是对象"}, 400)
+                return
+            rel = payload.get("path")
+            content = payload.get("content")
+            if not isinstance(rel, str) or not isinstance(content, str):
+                self.send_json({"ok": False, "error": "需要 path 和 content"}, 400)
+                return
+            path = workspace.safe_path(root, rel)
+            if path is None:
+                self.send_json({"ok": False, "error": "文件不在工作区内"}, 403)
+                return
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+            except OSError as exc:
+                self.send_json({"ok": False, "error": f"写入失败: {exc}"}, 400)
+                return
+            self.send_json(
+                {
+                    "ok": True,
+                    "path": rel,
+                    "diagnostics": workspace.validate_content(root, rel, content),
+                    "workspace": self.workspace_payload(),
+                }
+            )
+            return
+        if parsed.path == "/api/ws/card":
+            if not isinstance(payload, dict):
+                self.send_json({"ok": False, "error": "请求体必须是对象"}, 400)
+                return
+            card_id = _safe_id(payload.get("id"))
+            file_id = card_id[5:] if card_id.startswith("card_") else card_id
+            _, folder = COUNTRY_MAP.get(str(payload.get("country", "soviet")), ("SOVIET", "Soviet"))
+            suggested = f"code/cards/{folder}/card_{file_id}.py"
+            self.send_json(
+                {
+                    "ok": True,
+                    "id": card_id,
+                    "kl": generate_kl(payload),
+                    "python": generate_workspace_python(payload),
+                    "path": suggested,
+                }
+            )
             return
         if parsed.path == "/api/file":
             if not isinstance(payload, dict):
