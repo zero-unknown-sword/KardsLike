@@ -149,7 +149,7 @@ async function openFile(path) {
     if (isKl) $("kl-editor").value = data.content;
     setKlMode(isKl);
     setJsonMode(isJson && data.content.length <= 150000);
-    $("btn-json-form").hidden = lower !== "info.json";
+    $("btn-json-form").hidden = !isJson;
     $("json-form").hidden = true;
     switchTab(isKl ? "kl" : "file");
     renderDiagnostics(data.diagnostics || []);
@@ -292,12 +292,16 @@ function toggleJsonForm() {
     status("这个 JSON 不是对象，无法用表单编辑", "error");
     return;
   }
-  const rows = Object.entries(INFO_LABELS);
+  const keys = [
+    ...Object.keys(INFO_LABELS),
+    ...Object.keys(data).filter((key) => !(key in INFO_LABELS)),
+  ];
   form.innerHTML = "";
   const table = document.createElement("table");
   table.innerHTML = "<thead><tr><th>键</th><th>说明</th><th>值</th></tr></thead>";
   const body = document.createElement("tbody");
-  for (const [key, label] of rows) {
+  for (const key of keys) {
+    const label = INFO_LABELS[key] || key;
     const row = document.createElement("tr");
     const keyCell = document.createElement("td");
     keyCell.className = "key";
@@ -306,7 +310,7 @@ function toggleJsonForm() {
     labelCell.textContent = label;
     const valueCell = document.createElement("td");
     const input = document.createElement("input");
-    input.id = `json-field-${key}`;
+    input.dataset.key = key;
     const value = data[key];
     input.value = Array.isArray(value) ? value.join(", ") : value === undefined ? "" : String(value);
     valueCell.appendChild(input);
@@ -329,11 +333,16 @@ function toggleJsonForm() {
 
 function applyJsonForm(base) {
   const data = { ...base };
-  for (const key of Object.keys(INFO_LABELS)) {
-    const input = $(`json-field-${key}`);
-    if (!input) continue;
-    if (key === "dependencies") {
+  for (const input of document.querySelectorAll("#json-form input")) {
+    const key = input.dataset.key;
+    if (!key) continue;
+    const original = base[key];
+    if (key === "dependencies" || Array.isArray(original)) {
       data[key] = input.value.split(",").map((item) => item.trim()).filter(Boolean);
+    } else if (typeof original === "number") {
+      data[key] = Number(input.value || 0);
+    } else if (typeof original === "boolean") {
+      data[key] = input.value === "true";
     } else {
       data[key] = input.value;
     }
