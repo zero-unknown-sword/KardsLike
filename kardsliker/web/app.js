@@ -2,6 +2,8 @@
 
 const $ = (id) => document.getElementById(id);
 
+const IMAGE_SUFFIXES = /\.(png|jpe?g|webp|gif|avif|bmp)$/i;
+
 const state = {
   workspace: null,
   currentPath: "",
@@ -24,6 +26,7 @@ const state = {
   cardIndexPromise: null,
   keywords: null,
   keywordPromise: null,
+  imagePath: "",
   previewTab: "kl",
   faceSignature: "",
   relatedTimer: 0,
@@ -289,6 +292,8 @@ function showWorkspace(workspace) {
     state.activeTab = null;
     $("creator").hidden = true;
     $("ws-main").hidden = false;
+    setKlPaneVisible(false);
+    hideImagePreview();
   }
   renderTabs();
   $("home").hidden = true;
@@ -425,11 +430,43 @@ function closeTab(path) {
   state.currentPath = "";
   $("creator").hidden = true;
   $("ws-main").hidden = false;
+  setKlPaneVisible(false);
+  hideImagePreview();
   $("editor-path").textContent = "未打开文件";
   $("file-editor").value = "";
   setJsonMode(false);
   $("btn-json-form").hidden = true;
   renderTabs();
+}
+
+function setKlPaneVisible(visible) {
+  $("kl-pane").hidden = !visible;
+  $("ws-main").classList.toggle("with-kl", visible);
+}
+
+function showImagePreview(path) {
+  state.imagePath = path;
+  $("panel-file").hidden = true;
+  $("image-panel").hidden = false;
+  $("btn-json-form").hidden = true;
+  const image = $("image-preview");
+  const info = $("image-info");
+  image.classList.remove("full-size");
+  info.textContent = `${path} · 加载中…`;
+  image.onload = () => {
+    info.textContent = `${path} · ${image.naturalWidth} × ${image.naturalHeight}`;
+  };
+  image.onerror = () => {
+    info.textContent = `${path} · 图片加载失败`;
+  };
+  image.src = `/api/ws/asset?path=${encodeURIComponent(path)}`;
+}
+
+function hideImagePreview() {
+  state.imagePath = "";
+  $("image-panel").hidden = true;
+  $("panel-file").hidden = false;
+  $("image-preview").removeAttribute("src");
 }
 
 async function openFile(path) {
@@ -440,6 +477,18 @@ async function openFile(path) {
   $("creator").hidden = true;
   renderTabs();
   activeRow(path);
+  const lowerPath = path.toLowerCase();
+  if (IMAGE_SUFFIXES.test(lowerPath)) {
+    state.currentPath = "";
+    $("editor-path").textContent = path;
+    $("btn-save-file").disabled = true;
+    setKlPaneVisible(false);
+    showImagePreview(path);
+    renderDiagnostics([]);
+    return;
+  }
+  hideImagePreview();
+  $("btn-save-file").disabled = false;
   try {
     const data = await api(`/api/ws/file?path=${encodeURIComponent(path)}`);
     state.currentPath = data.path;
@@ -447,6 +496,7 @@ async function openFile(path) {
     const lower = data.path.toLowerCase();
     const isKl = lower.endsWith(".kl") || lower.endsWith(".kls") || lower.endsWith(".s");
     const isJson = lower.endsWith(".json");
+    setKlPaneVisible(isKl);
     if (isKl) {
       state.klPath = data.path;
       state.klLanguage = lower.endsWith(".s") || lower.endsWith(".kls") ? "standard" : "card";
@@ -454,7 +504,7 @@ async function openFile(path) {
       $("kl-path").textContent = data.path;
       $("kl-editor").value = data.content;
       $("file-editor").value = "";
-      $("file-editor").placeholder = "KL / S 文件在右侧编辑";
+      $("file-editor").placeholder = "KL / KLS 文件在右侧编辑";
       setJsonMode(false);
       $("btn-json-form").hidden = true;
       $("editor-path").textContent = `${data.path}（右侧）`;
@@ -472,6 +522,7 @@ async function openFile(path) {
   } catch (error) {
     state.currentPath = path;
     $("editor-path").textContent = path;
+    setKlPaneVisible(false);
     $("file-editor").value = `（无法以文本打开，可能是二进制资源）\n${error.message}`;
     setJsonMode(false);
     $("btn-json-form").hidden = true;
@@ -1852,6 +1903,12 @@ function bind() {
   $("btn-bold-text").addEventListener("click", wrapBold);
   $("btn-preview-kl").addEventListener("click", () => switchPreview("kl"));
   $("btn-preview-py").addEventListener("click", () => switchPreview("py"));
+  $("btn-image-fit").addEventListener("click", () => {
+    $("image-preview").classList.remove("full-size");
+  });
+  $("btn-image-full").addEventListener("click", () => {
+    $("image-preview").classList.add("full-size");
+  });
   $("forge-frame").addEventListener("load", syncCardFace);
   document.querySelectorAll("#card-form input, #card-form select, #card-form textarea").forEach((element) => {
     element.addEventListener("input", scheduleCardFace);

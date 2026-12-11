@@ -60,12 +60,22 @@
           </div>
           <div id="json-form" class="json-form" hidden></div>
         </div>
+        <div id="image-panel" class="image-panel" hidden>
+          <div class="image-toolbar">
+            <button id="btn-image-fit" class="small-button" type="button">适应窗口</button>
+            <button id="btn-image-full" class="small-button" type="button">原始大小</button>
+            <span id="image-info" class="image-info"></span>
+          </div>
+          <div class="image-stage">
+            <img id="image-preview" alt="图片预览">
+          </div>
+        </div>
         <div id="diagnostics" class="diagnostics">
           <div class="diag-line">校验结果：等待操作</div>
         </div>
       </section>
 
-      <aside class="pane kl-pane">
+      <aside class="pane kl-pane" id="kl-pane">
         <div class="pane-head">
           <span class="pane-title">KL</span>
           <span id="kl-path" class="editor-path">未打开 KL 文件</span>
