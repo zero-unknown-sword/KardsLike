@@ -13,6 +13,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 html, body {
   margin: 0;
   height: 100%;
@@ -230,3 +232,14 @@ textarea { resize: vertical; }
 .diag-line.warning { color: var(--warn); }
 .diag-line.error { color: var(--error); cursor: pointer; }
 .diag-line[data-path] { cursor: pointer; }
+
+.link-button {
+  margin-top: 4px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+}
+
+.link-button:hover { color: var(--accent); }

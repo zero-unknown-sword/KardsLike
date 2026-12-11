@@ -286,6 +286,10 @@ function bind() {
   $("btn-open").addEventListener("click", () => openWorkspace());
   $("btn-new").addEventListener("click", newWorkspace);
   $("btn-last").addEventListener("click", openLast);
+  $("btn-open-path").addEventListener("click", () => {
+    const path = prompt("工作区文件夹的绝对路径");
+    if (path) openWorkspace({ path });
+  });
   $("btn-home").addEventListener("click", showHome);
   $("btn-validate").addEventListener("click", validateWorkspace);
   $("btn-scaffold").addEventListener("click", scaffold);
