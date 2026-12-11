@@ -14,6 +14,7 @@ const state = {
   klWarnLines: new Set(),
   klStandard: null,
   klFields: {},
+  klProcedureNames: [],
   validateTimer: 0,
   klTimer: 0,
   creatorTimer: 0,
@@ -52,6 +53,55 @@ const PROCEDURE_TEMPLATE = `PROCEDURES
         trigger: 部署
         filter: 部署的单位
         action: draw(敌方卡组)`;
+
+const CARD_FIELD_KINDS = {
+  name: "text",
+  id: "text",
+  art: "text",
+  cost: "number",
+  operation_cost: "number",
+  at: "number",
+  df: "number",
+  type: "select",
+  country: "select",
+  rarity: "select",
+  keywords: "list",
+  related: "list",
+  procedures: "list",
+  text: "textarea",
+};
+
+const CARD_SELECT_OPTIONS = {
+  type: [
+    ["infantry", "步兵"],
+    ["tank", "坦克"],
+    ["artillery", "火炮"],
+    ["fighter", "战斗机"],
+    ["bomber", "轰炸机"],
+    ["order", "指令"],
+    ["countermeasure", "反制"],
+  ],
+  country: [
+    ["germany", "德国"],
+    ["britain", "英国"],
+    ["soviet", "苏联"],
+    ["usa", "美国"],
+    ["japan", "日本"],
+    ["italy", "意大利"],
+    ["france", "法国"],
+    ["poland", "波兰"],
+    ["finland", "芬兰"],
+    ["anzac", "澳新"],
+    ["neutral", "中立"],
+  ],
+  rarity: [
+    ["standard", "标准"],
+    ["limited", "限定"],
+    ["special", "特殊"],
+    ["elite", "精英"],
+    ["none", "衍生"],
+  ],
+};
 
 async function api(path, payload, method) {
   const options = { method: method || (payload ? "POST" : "GET"), headers: {} };
@@ -520,6 +570,7 @@ async function loadKlGuide() {
     state.klStandard = data.standard;
     renderKlPalette(data.standard);
     renderKlFields(data.standard, {});
+    renderKlProcBuilder(data.standard);
   } catch (error) {
     /* 忽略：语法库加载失败时仍可编辑 */
   }
@@ -531,6 +582,7 @@ async function checkKlNow(silent) {
     const data = await api("/api/kl", { source, mode: state.klLanguage });
     state.klStandard = data.standard;
     state.klFields = data.fields || {};
+    state.klProcedureNames = Object.keys(data.procedures || {});
     state.klErrorLines.clear();
     state.klWarnLines.clear();
     for (const item of data.diagnostics || []) {
@@ -542,6 +594,7 @@ async function checkKlNow(silent) {
     renderKlHighlight();
     renderKlPalette(data.standard);
     renderKlFields(data.standard, state.klFields);
+    renderKlProcBuilder(data.standard);
     const diagnostics = (data.diagnostics || []).map((item) => ({
       path: state.klPath || "KL",
       level: item.level,
@@ -602,9 +655,12 @@ function insertKlTerm(term) {
 function renderKlFields(standard, fields) {
   const host = $("kl-fields");
   host.innerHTML = "";
-  if (!standard || !standard.fields || !standard.fields.length) return;
+  if (!standard || !standard.fields || !standard.fields.length) {
+    host.textContent = "没有字段说明，先在 main.s 里登记 CARD 字段";
+    return;
+  }
   const table = document.createElement("table");
-  table.innerHTML = "<thead><tr><th>键</th><th>说明</th><th>当前值</th></tr></thead>";
+  table.innerHTML = "<thead><tr><th>字段</th><th>说明</th><th>值</th></tr></thead>";
   const body = document.createElement("tbody");
   for (const field of standard.fields) {
     const row = document.createElement("tr");
@@ -615,13 +671,228 @@ function renderKlFields(standard, fields) {
     labelCell.className = "label";
     labelCell.textContent = field.label || "";
     const valueCell = document.createElement("td");
+    const kind = CARD_FIELD_KINDS[field.key] || "text";
     const value = fields ? fields[field.key] : undefined;
-    valueCell.textContent = value === undefined ? "" : Array.isArray(value) ? value.join(", ") : String(value);
+    let input;
+    if (kind === "select") {
+      input = document.createElement("select");
+      for (const [optionValue, optionLabel] of CARD_SELECT_OPTIONS[field.key] || []) {
+        const option = document.createElement("option");
+        option.value = optionValue;
+        option.textContent = optionLabel;
+        input.appendChild(option);
+      }
+      const fallback = { type: "infantry", country: "soviet", rarity: "standard" }[field.key];
+      input.value = value === undefined ? fallback : String(value);
+    } else if (kind === "textarea") {
+      input = document.createElement("textarea");
+      input.rows = 2;
+      input.value = value === undefined ? "" : String(value);
+    } else {
+      input = document.createElement("input");
+      input.type = kind === "number" ? "number" : "text";
+      if (kind === "number") {
+        input.min = "0";
+        input.max = field.key === "operation_cost" ? "9" : "99";
+      }
+      input.value =
+        value === undefined ? (kind === "number" ? "0" : "") : Array.isArray(value) ? value.join(", ") : String(value);
+    }
+    input.dataset.key = field.key;
+    input.dataset.kind = kind;
+    valueCell.appendChild(input);
     row.append(keyCell, labelCell, valueCell);
     body.appendChild(row);
   }
   table.appendChild(body);
   host.appendChild(table);
+  const actions = document.createElement("div");
+  actions.className = "json-form-actions";
+  const apply = document.createElement("button");
+  apply.type = "button";
+  apply.className = "small-button accent";
+  apply.textContent = "写入 CARD 段";
+  apply.addEventListener("click", applyKlCardForm);
+  actions.appendChild(apply);
+  host.appendChild(actions);
+}
+
+function readKlCardForm() {
+  const values = {};
+  for (const input of document.querySelectorAll("#kl-fields [data-key]")) {
+    const key = input.dataset.key;
+    const kind = input.dataset.kind;
+    if (!key) continue;
+    if (kind === "number") values[key] = Number(input.value || 0);
+    else if (kind === "list") {
+      values[key] = input.value
+        .split(/[,，]/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+    } else values[key] = input.value;
+  }
+  return values;
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function serializeKlValue(key, value) {
+  if (Array.isArray(value)) {
+    const bare = key === "keywords" || key === "procedures";
+    const items = value.map((item) => {
+      const text = String(item);
+      if (bare && /^[A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*$/.test(text)) return text;
+      return JSON.stringify(text);
+    });
+    return `[${items.join(", ")}]`;
+  }
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "0";
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (key === "type" || key === "country" || key === "rarity") return String(value);
+  return JSON.stringify(String(value));
+}
+
+function rewriteCardSection(values) {
+  const editor = $("kl-editor");
+  const lines = editor.value.split("\n");
+  const headerPattern = /^\s*(STANDARD|IMPORT|CARD|PROCEDURES)\s*:?\s*$/;
+  const entries = Object.entries(values).filter(([, value]) => value !== undefined);
+  const start = lines.findIndex((line) => /^\s*CARD\s*:?\s*$/.test(line));
+  if (start < 0) {
+    const procedureLine = lines.findIndex((line) => /^\s*PROCEDURES\s*:?\s*$/.test(line));
+    const block = [
+      "CARD",
+      ...entries.map(([key, value]) => `    ${key}: ${serializeKlValue(key, value)}`),
+    ];
+    const at = procedureLine >= 0 ? procedureLine : lines.length;
+    const onlyBlankBefore = at === 0 || lines.slice(0, at).every((line) => line.trim() === "");
+    if (!onlyBlankBefore && lines[at - 1].trim() !== "") block.unshift("");
+    if (procedureLine >= 0) block.push("");
+    lines.splice(onlyBlankBefore ? 0 : at, 0, ...block);
+  } else {
+    let end = start + 1;
+    while (end < lines.length && !headerPattern.test(lines[end])) end += 1;
+    while (end > start + 1 && lines[end - 1].trim() === "") end -= 1;
+    for (const [key, value] of entries) {
+      const pattern = new RegExp(`^\\s*${escapeRegExp(key)}\\s*:`);
+      const rendered = `    ${key}: ${serializeKlValue(key, value)}`;
+      let found = -1;
+      for (let index = start + 1; index < end; index += 1) {
+        if (pattern.test(lines[index])) {
+          found = index;
+          break;
+        }
+      }
+      if (found >= 0) {
+        lines[found] = rendered;
+      } else {
+        lines.splice(end, 0, rendered);
+        end += 1;
+      }
+    }
+  }
+  editor.value = lines.join("\n");
+  renderKlHighlight();
+}
+
+function applyKlCardForm() {
+  const values = readKlCardForm();
+  if (values.name !== undefined && !String(values.name).trim()) {
+    status("卡牌名称不能为空", "error");
+    return;
+  }
+  rewriteCardSection(values);
+  checkKlNow(false);
+  status("已写入 CARD 段", "ok");
+}
+
+function fillKlSelect(select, terms, emptyLabel) {
+  const previous = select.value;
+  select.innerHTML = "";
+  if (emptyLabel) {
+    const option = document.createElement("option");
+    option.value = "";
+    option.textContent = emptyLabel;
+    select.appendChild(option);
+  }
+  for (const term of terms) {
+    const option = document.createElement("option");
+    option.value = term.name;
+    option.textContent = term.name;
+    option.title = term.label || "";
+    select.appendChild(option);
+  }
+  if ([...select.options].some((option) => option.value === previous)) select.value = previous;
+}
+
+function renderKlProcBuilder(standard) {
+  const terms = (standard && standard.terms) || [];
+  fillKlSelect($("kl-proc-trigger"), terms.filter((term) => term.group === "触发器"), "");
+  fillKlSelect($("kl-proc-filter"), terms.filter((term) => term.group === "筛选器"), "（不填）");
+  fillKlSelect($("kl-proc-action"), terms.filter((term) => term.group === "执行器"), "（不填）");
+  const nameInput = $("kl-proc-name");
+  if (!nameInput.value.trim() || state.klProcedureNames.includes(nameInput.value.trim())) {
+    nameInput.value = nextProcedureName();
+  }
+}
+
+function nextProcedureName() {
+  for (let index = 0; index < 26; index += 1) {
+    const name = String.fromCharCode(97 + index);
+    if (!state.klProcedureNames.includes(name)) return name;
+  }
+  return `p${state.klProcedureNames.length + 1}`;
+}
+
+function addKlProcedure() {
+  const name = $("kl-proc-name").value.trim() || "a";
+  if (!/^[A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*$/.test(name)) {
+    status("流程名只能用字母、数字、下划线或中文", "error");
+    return;
+  }
+  if (state.klProcedureNames.includes(name)) {
+    status(`流程 ${name} 已存在`, "error");
+    return;
+  }
+  const trigger = $("kl-proc-trigger").value;
+  if (!trigger) {
+    status("先选一个触发器", "warn");
+    return;
+  }
+  const filter = $("kl-proc-filter").value;
+  const action = $("kl-proc-action").value;
+  const args = $("kl-proc-args").value.trim();
+  const body = [`    def ${name}`, `        trigger: ${trigger}`];
+  if (filter) body.push(`        filter: ${filter}`);
+  if (action) body.push(`        action: ${action}(${args})`);
+
+  const editor = $("kl-editor");
+  const lines = editor.value.split("\n");
+  const headerPattern = /^\s*(STANDARD|IMPORT|CARD|PROCEDURES)\s*:?\s*$/;
+  const procedureLine = lines.findIndex((line) => /^\s*PROCEDURES\s*:?\s*$/.test(line));
+  if (procedureLine < 0) {
+    if (lines.length > 0 && lines[lines.length - 1].trim() !== "") lines.push("");
+    lines.push("PROCEDURES", ...body);
+  } else {
+    let end = procedureLine + 1;
+    while (end < lines.length && !headerPattern.test(lines[end])) end += 1;
+    if (end > procedureLine + 1 && lines[end - 1].trim() !== "") {
+      lines.splice(end, 0, "");
+      end += 1;
+    }
+    lines.splice(end, 0, ...body);
+  }
+  editor.value = lines.join("\n");
+
+  const procedures = Array.isArray(state.klFields.procedures) ? [...state.klFields.procedures] : [];
+  if (!procedures.includes(name)) procedures.push(name);
+  rewriteCardSection({ procedures });
+  state.klProcedureNames = [...state.klProcedureNames, name];
+  checkKlNow(false);
+  status(`已插入流程 ${name}`, "ok");
+  $("kl-proc-name").value = nextProcedureName();
 }
 
 function insertKlText(text) {
@@ -972,6 +1243,13 @@ function bind() {
   $("btn-kl-check").addEventListener("click", () => checkKlNow(false));
   $("btn-kl-save").addEventListener("click", saveKl);
   $("btn-kl-compile").addEventListener("click", compileKl);
+  $("btn-kl-add-proc").addEventListener("click", addKlProcedure);
+  $("kl-proc-action").addEventListener("change", (event) => {
+    const args = $("kl-proc-args");
+    if (event.target.value === "draw") args.value = "敌方卡组";
+    else if (event.target.value === "伤害") args.value = "3, 敌方总部";
+    else args.value = "";
+  });
   $("btn-creator-close").addEventListener("click", closeCreator);
   $("btn-gen-kl").addEventListener("click", () => generateKlPreview(false));
   $("btn-gen-py").addEventListener("click", generatePython);
@@ -986,7 +1264,7 @@ function bind() {
     element.addEventListener("change", scheduleCardFace);
   });
   $("kl-guide-toggle").addEventListener("change", (event) => {
-    $("kl-fields").hidden = !event.target.checked;
+    document.querySelector(".kl-guide").hidden = !event.target.checked;
   });
   $("file-editor").addEventListener("input", () => {
     if (state.jsonMode) scheduleJsonCheck();

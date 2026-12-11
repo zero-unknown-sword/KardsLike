@@ -79,10 +79,28 @@
           <div class="kl-side">
             <div class="kl-side-head">
               <span class="pane-label">语法提示</span>
-              <label class="kl-toggle"><input id="kl-guide-toggle" type="checkbox" checked> 速查</label>
+              <label class="kl-toggle"><input id="kl-guide-toggle" type="checkbox" checked> 提示</label>
             </div>
             <div id="kl-palette" class="kl-palette"></div>
-            <div id="kl-fields" class="kl-fields"></div>
+            <div class="kl-guide">
+              <details open>
+                <summary>卡牌表单（傻瓜）</summary>
+                <div id="kl-fields" class="kl-fields"></div>
+              </details>
+              <details>
+                <summary>流程生成</summary>
+                <div id="kl-proc-builder" class="kl-fields">
+                  <div class="proc-form">
+                    <label>流程名<input id="kl-proc-name" value="a"></label>
+                    <label>触发器<select id="kl-proc-trigger"></select></label>
+                    <label>筛选器<select id="kl-proc-filter"></select></label>
+                    <label>执行器<select id="kl-proc-action"></select></label>
+                    <label>参数<input id="kl-proc-args" placeholder="例如 敌方卡组"></label>
+                    <button id="btn-kl-add-proc" class="small-button accent" type="button">插入流程</button>
+                  </div>
+                </div>
+              </details>
+            </div>
           </div>
         </div>
       </aside>

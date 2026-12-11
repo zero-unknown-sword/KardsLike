@@ -217,10 +217,9 @@ textarea { resize: vertical; }
 
 .kl-side {
   flex: none;
-  max-height: 46%;
-  min-height: 160px;
-  display: flex;
-  flex-direction: column;
+  max-height: 50%;
+  min-height: 170px;
+  overflow: auto;
   border-top: 1px solid var(--line);
   background: #151b17;
 }
@@ -235,15 +234,23 @@ textarea { resize: vertical; }
 .kl-toggle input { width: auto; }
 
 .kl-palette {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 4px 10px 8px;
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
   gap: 5px;
+  padding: 4px 10px 8px;
 }
+
+.kl-guide { border-top: 1px solid #263129; }
+.kl-guide details { border-bottom: 1px solid #20291f; }
+.kl-guide summary {
+  cursor: pointer;
+  padding: 5px 10px;
+  font-size: 11px;
+  color: var(--accent);
+  user-select: none;
+}
+.kl-guide summary:hover { color: #fff; }
 
 .kl-chip {
   font-size: 11px;
@@ -264,11 +271,7 @@ textarea { resize: vertical; }
 .kl-chip.template { border-color: #6d5c2c; color: #f0dfae; background: #2a2518; }
 
 .kl-fields {
-  flex: none;
-  max-height: 42%;
-  overflow: auto;
-  border-top: 1px solid #263129;
-  padding: 2px 10px 6px;
+  padding: 2px 10px 8px;
   font-size: 11px;
 }
 .kl-fields table { width: 100%; border-collapse: collapse; }
@@ -276,6 +279,17 @@ textarea { resize: vertical; }
 .kl-fields th { color: var(--muted); font-weight: normal; }
 .kl-fields td.key { color: #6fd6d6; white-space: nowrap; width: 34%; }
 .kl-fields td.label { color: var(--muted); }
+.kl-fields input, .kl-fields select, .kl-fields textarea {
+  width: 100%;
+  padding: 2px 5px;
+  font-size: 11px;
+}
+.kl-fields .json-form-actions { position: sticky; bottom: 0; background: #151b17; padding: 6px 0 2px; }
+
+.proc-form { display: flex; flex-direction: column; gap: 6px; padding: 4px 0 8px; }
+.proc-form label { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.proc-form input, .proc-form select { flex: 1; }
+.proc-form button { align-self: flex-end; }
 
 /* KL 语法颜色 */
 .kl-highlight .tok-standard { color: #e07a7a; }
