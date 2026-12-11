@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
 
 from main import CombatGround, Card, CardData, CardTag, CardType, Country, Event, EventType, Player, Procedure, Rarity
 from mods.kards import VeteranProfile
-from mods.kards.code.veteran import promote
+from mods.kards.code.common import promote
 
 
 def damaged(card: Card, event: Event, ground: CombatGround) -> bool:

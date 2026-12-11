@@ -8,7 +8,7 @@ if str(_ROOT) not in sys.path:
 
 from main import CombatGround, Card, CardData, CardType, Country, Event, EventType, Procedure, Rarity, Zone
 from mods.kards import VeteranProfile
-from mods.kards.code.veteran import promote
+from mods.kards.code.common import promote
 
 
 def acted(card: Card, event: Event, ground: CombatGround) -> bool:

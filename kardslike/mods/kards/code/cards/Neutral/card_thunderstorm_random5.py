@@ -20,7 +20,7 @@ from main import (
     Procedure,
     Rarity,
 )
-from mods.kards.code.weather import start_climate_choice
+from mods.kards.code.common import start_climate_choice
 
 def action(card: Card, event: Event, ground: CombatGround) -> None:
     """随机对一个敌方单位造成 5 点伤害"""

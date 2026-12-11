@@ -20,7 +20,7 @@ from main import (
     Rarity,
     Zone,
 )
-from mods.kards.code.weather import start_climate_choice
+from mods.kards.code.common import start_climate_choice
 
 def action(card: Card, event: Event, ground: CombatGround) -> None:
     """抽 3 张牌, 对友方总部造成手牌数伤害"""

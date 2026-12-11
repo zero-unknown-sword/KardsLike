@@ -18,7 +18,7 @@ from main import (
     Procedure,
     Rarity,
 )
-from mods.kards.code.weather import start_climate_choice
+from mods.kards.code.common import start_climate_choice
 
 
 def friendly_forecast(card: Card, event: Event, ground: CombatGround) -> bool:

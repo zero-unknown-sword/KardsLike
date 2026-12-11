@@ -20,7 +20,7 @@ from main import (
     Procedure,
     Rarity,
 )
-from mods.kards.code.weather import start_climate_choice
+from mods.kards.code.common import start_climate_choice
 
 def target_valid(target: Card, player: Player, ground: CombatGround) -> bool:
     """目标: 任意敌方目标"""

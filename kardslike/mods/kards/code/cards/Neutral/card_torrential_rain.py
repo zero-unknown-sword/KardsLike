@@ -20,7 +20,7 @@ from main import (
     Rarity,
     Zone,
 )
-from mods.kards.code.weather import start_climate_choice
+from mods.kards.code.common import start_climate_choice
 
 def action(card: Card, event: Event, ground: CombatGround) -> None:
     """友方步兵和总部 +3 防御力, 其他友方单位 +2 防御力"""

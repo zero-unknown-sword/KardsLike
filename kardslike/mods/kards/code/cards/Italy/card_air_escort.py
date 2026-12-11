@@ -21,7 +21,7 @@ from main import (
     Procedure,
     Rarity,
 )
-from mods.kards.code.deploy import replay_deployments
+from mods.kards.code.keywords.deployment import replay_deployments
 
 
 def action(card: Card, event: Event, ground: CombatGround) -> None:

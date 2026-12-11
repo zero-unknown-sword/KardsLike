@@ -21,7 +21,7 @@ from main import (
     Procedure,
     Rarity,
 )
-from mods.kards.code.weather import add_end_cleanup, add_turn_hook, start_climate_choice
+from mods.kards.code.common import add_end_cleanup, add_turn_hook, start_climate_choice
 
 def action(card: Card, event: Event, ground: CombatGround) -> None:
     """本回合友方部署时对随机敌人造成自身攻击力伤害"""

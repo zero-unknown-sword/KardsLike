@@ -21,7 +21,7 @@ from main import (
     Zone,
 )
 from mods.kards.code.keywords.pfwd import KEYWORD as PFWD
-from mods.kards.code.weather import set_weather, start_forecast
+from mods.kards.code.common import set_weather, start_forecast
 
 def action(card: Card, event: Event, ground: CombatGround) -> None:
     """

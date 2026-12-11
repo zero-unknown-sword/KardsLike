@@ -21,7 +21,7 @@ from main import (
 )
 from mods.kards import VeteranProfile
 from mods.kards.code.keywords.countdown import KEYWORD as COUNTDOWN
-from mods.kards.code.veteran import promote
+from mods.kards.code.common import promote
 
 
 def countdown_decreased(card: Card, event: Event, ground: CombatGround) -> bool:

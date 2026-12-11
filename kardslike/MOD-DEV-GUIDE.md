@@ -138,6 +138,12 @@ CARD_DATA = CardData(
 )
 ```
 
+也可以只写一行公共导入，拿到核心类型、常用事件、全部关键词和天气/老兵工具：
+
+```python
+from mods.kards.code.common import *
+```
+
 ## 5. 常用卡牌字段
 
 ```python
