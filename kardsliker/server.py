@@ -840,8 +840,8 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
                     "imports": result["imports"],
                     "fields": result["fields"],
                     "procedures": {
-                        name: value.get("line", 0)
-                        for name, value in result["procedures"].items()
+                        str(item.get("name", "")): item
+                        for item in result.get("procedure_views", [])
                     },
                 }
             )

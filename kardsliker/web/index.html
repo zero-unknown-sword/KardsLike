@@ -87,18 +87,14 @@
                 <summary>卡牌表单（傻瓜）</summary>
                 <div id="kl-fields" class="kl-fields"></div>
               </details>
-              <details>
-                <summary>流程生成</summary>
-                <div id="kl-proc-builder" class="kl-fields">
-                  <div class="proc-form">
-                    <label>流程名<input id="kl-proc-name" value="a"></label>
-                    <label>触发器<select id="kl-proc-trigger"></select></label>
-                    <label>筛选器<select id="kl-proc-filter"></select></label>
-                    <label>执行器<select id="kl-proc-action"></select></label>
-                    <label>参数<input id="kl-proc-args" placeholder="例如 敌方卡组"></label>
-                    <button id="btn-kl-add-proc" class="small-button accent" type="button">插入流程</button>
-                  </div>
+              <details open>
+                <summary>卡牌效果（傻瓜）</summary>
+                <div id="kl-effects" class="kl-effects"></div>
+                <div class="kl-effects-actions">
+                  <button id="btn-kl-add-effect" class="small-button" type="button">+ 添加效果</button>
+                  <button id="btn-kl-apply-effects" class="small-button accent" type="button">写入效果</button>
                 </div>
+                <div id="kl-advanced-note" class="kl-advanced-note" hidden></div>
               </details>
             </div>
           </div>

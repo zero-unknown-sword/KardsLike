@@ -798,7 +798,13 @@ def analyze_s(
             if name in proc_defs:
                 diagnostics.append(Diagnostic("warning", f"流程 {name} 重复定义", line_no))
             body, next_index = _parse_procedure_body(lines, index + 1, indent, diagnostics)
-            proc_defs[name] = {"name": name, "line": line_no, "body": body}
+            raw = "\n".join(lines[index:next_index]).rstrip()
+            proc_defs[name] = {
+                "name": name,
+                "line": line_no,
+                "body": body,
+                "raw": raw,
+            }
             index = next_index
             continue
         index += 1
@@ -934,6 +940,7 @@ def analyze_s(
         "imports": imports,
         "fields": fields,
         "procedures": proc_defs,
+        "procedure_views": [describe_procedure(procedure) for procedure in proc_defs.values()],
         "standard": result_standard,
         "has_error": any(item.level == "error" for item in diagnostics),
     }
@@ -989,6 +996,59 @@ def _check_procedure(
                         diagnostics.append(Diagnostic("warning", f"未知执行器 {name!r}", line_no))
 
     visit(procedure.get("body", []))
+
+
+def describe_procedure(procedure: dict[str, Any]) -> dict[str, Any]:
+    """把流程整理成傻瓜编辑器能用的结构。
+
+    Args:
+        procedure: analyze_s 返回的流程对象
+
+    Returns:
+        含 trigger / filter / action / args / simple / raw 的字典
+    """
+    trigger = ""
+    filter_name = ""
+    action_name = ""
+    arguments: list[Any] = []
+    simple = True
+    for statement in procedure.get("body", []):
+        if statement.get("kind") != "field":
+            simple = False
+            continue
+        key = str(statement.get("key", "")).lower()
+        value = statement.get("value")
+        if key == "trigger":
+            trigger = _call_name(value) or (value if isinstance(value, str) else "")
+        elif key == "filter":
+            filter_name = _call_name(value) or (value if isinstance(value, str) else "")
+        elif key in {"action", "effect", "do"}:
+            if isinstance(value, dict) and "call" in value:
+                action_name = str(value["call"])
+                raw_args = value.get("args", [])
+                arguments = list(raw_args) if isinstance(raw_args, list) else []
+            else:
+                simple = False
+        elif key == "note":
+            continue
+        else:
+            simple = False
+    for argument in arguments:
+        if isinstance(argument, (dict, list)):
+            simple = False
+    if not trigger or not action_name:
+        simple = False
+    return {
+        "name": str(procedure.get("name", "")),
+        "line": int(procedure.get("line", 0)),
+        "trigger": trigger,
+        "filter": filter_name,
+        "action": action_name,
+        "args": arguments,
+        "simple": simple,
+        "raw": "" if simple else str(procedure.get("raw", "")),
+    }
+
 
 
 def _procedures_text(source: str) -> str:
@@ -1112,6 +1172,7 @@ __all__ = [
     "KLError",
     "analyze_s",
     "build_procedure_tree",
+    "describe_procedure",
     "diagnostics_text",
     "lex_line",
     "load_standard",

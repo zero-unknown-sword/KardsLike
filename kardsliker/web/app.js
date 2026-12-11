@@ -15,6 +15,9 @@ const state = {
   klStandard: null,
   klFields: {},
   klProcedureNames: [],
+  klProcedureViews: {},
+  klAdvancedViews: [],
+  klAdvancedProcedures: [],
   validateTimer: 0,
   klTimer: 0,
   creatorTimer: 0,
@@ -69,6 +72,79 @@ const CARD_FIELD_KINDS = {
   related: "list",
   procedures: "list",
   text: "textarea",
+};
+
+const TRIGGER_FILTER = {
+  使用时: "使用的卡牌",
+  部署: "部署的单位",
+  亡计: "亡计的单位",
+};
+
+const EFFECT_ACTIONS = {
+  draw: {
+    label: "抽牌",
+    params: [
+      {
+        key: "target",
+        kind: "select",
+        label: "从",
+        options: [
+          ["敌方卡组", "敌方卡组"],
+          ["己方卡组", "己方卡组"],
+        ],
+        default: "敌方卡组",
+      },
+    ],
+  },
+  "伤害": {
+    label: "造成伤害",
+    params: [
+      { key: "amount", kind: "number", label: "点数", default: 1, min: 1, max: 99 },
+      {
+        key: "target",
+        kind: "select",
+        label: "目标",
+        options: [
+          ["敌方总部", "敌方总部"],
+          ["己方总部", "己方总部"],
+          ["敌方单位", "敌方单位"],
+          ["己方单位", "己方单位"],
+        ],
+        default: "敌方总部",
+      },
+    ],
+  },
+  discard: {
+    label: "弃牌",
+    params: [
+      {
+        key: "target",
+        kind: "select",
+        label: "弃",
+        options: [
+          ["敌方手牌", "敌方手牌"],
+          ["己方手牌", "己方手牌"],
+        ],
+        default: "敌方手牌",
+      },
+    ],
+  },
+  heal: {
+    label: "治疗",
+    params: [
+      { key: "amount", kind: "number", label: "点数", default: 1, min: 1, max: 99 },
+      {
+        key: "target",
+        kind: "select",
+        label: "目标",
+        options: [
+          ["己方总部", "己方总部"],
+          ["敌方总部", "敌方总部"],
+        ],
+        default: "己方总部",
+      },
+    ],
+  },
 };
 
 const CARD_SELECT_OPTIONS = {
@@ -568,9 +644,11 @@ async function loadKlGuide() {
   try {
     const data = await api("/api/kl", { source: "", mode: "card" });
     state.klStandard = data.standard;
+    state.klProcedureViews = {};
+    state.klProcedureNames = [];
     renderKlPalette(data.standard);
     renderKlFields(data.standard, {});
-    renderKlProcBuilder(data.standard);
+    renderKlEffects(data.standard);
   } catch (error) {
     /* 忽略：语法库加载失败时仍可编辑 */
   }
@@ -582,6 +660,7 @@ async function checkKlNow(silent) {
     const data = await api("/api/kl", { source, mode: state.klLanguage });
     state.klStandard = data.standard;
     state.klFields = data.fields || {};
+    state.klProcedureViews = data.procedures || {};
     state.klProcedureNames = Object.keys(data.procedures || {});
     state.klErrorLines.clear();
     state.klWarnLines.clear();
@@ -594,7 +673,7 @@ async function checkKlNow(silent) {
     renderKlHighlight();
     renderKlPalette(data.standard);
     renderKlFields(data.standard, state.klFields);
-    renderKlProcBuilder(data.standard);
+    renderKlEffects(data.standard);
     const diagnostics = (data.diagnostics || []).map((item) => ({
       path: state.klPath || "KL",
       level: item.level,
@@ -663,6 +742,7 @@ function renderKlFields(standard, fields) {
   table.innerHTML = "<thead><tr><th>字段</th><th>说明</th><th>值</th></tr></thead>";
   const body = document.createElement("tbody");
   for (const field of standard.fields) {
+    if (field.key === "procedures") continue;
     const row = document.createElement("tr");
     const keyCell = document.createElement("td");
     keyCell.className = "key";
@@ -804,95 +884,226 @@ function applyKlCardForm() {
     return;
   }
   rewriteCardSection(values);
-  checkKlNow(false);
+  checkKlNow(true);
   status("已写入 CARD 段", "ok");
 }
 
-function fillKlSelect(select, terms, emptyLabel) {
-  const previous = select.value;
-  select.innerHTML = "";
-  if (emptyLabel) {
-    const option = document.createElement("option");
-    option.value = "";
-    option.textContent = emptyLabel;
-    select.appendChild(option);
-  }
-  for (const term of terms) {
-    const option = document.createElement("option");
-    option.value = term.name;
-    option.textContent = term.name;
-    option.title = term.label || "";
-    select.appendChild(option);
-  }
-  if ([...select.options].some((option) => option.value === previous)) select.value = previous;
+function nextEffectName(extra) {
+  const used = new Set([...state.klProcedureNames, ...(extra || [])]);
+  let index = 1;
+  while (used.has(`e${index}`)) index += 1;
+  return `e${index}`;
 }
 
-function renderKlProcBuilder(standard) {
+function effectTriggers(standard) {
   const terms = (standard && standard.terms) || [];
-  fillKlSelect($("kl-proc-trigger"), terms.filter((term) => term.group === "触发器"), "");
-  fillKlSelect($("kl-proc-filter"), terms.filter((term) => term.group === "筛选器"), "（不填）");
-  fillKlSelect($("kl-proc-action"), terms.filter((term) => term.group === "执行器"), "（不填）");
-  const nameInput = $("kl-proc-name");
-  if (!nameInput.value.trim() || state.klProcedureNames.includes(nameInput.value.trim())) {
-    nameInput.value = nextProcedureName();
+  const names = terms.filter((term) => term.group === "触发器").map((term) => term.name);
+  return names.length ? names : ["使用时", "部署", "亡计"];
+}
+
+function renderEffectParams(host, action, args) {
+  host.innerHTML = "";
+  const spec = EFFECT_ACTIONS[action];
+  if (!spec) return;
+  spec.params.forEach((param, index) => {
+    const label = document.createElement("span");
+    label.className = "effect-param-label";
+    label.textContent = param.label || "";
+    host.appendChild(label);
+    let input;
+    if (param.kind === "select") {
+      input = document.createElement("select");
+      for (const [value, text] of param.options) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = text;
+        input.appendChild(option);
+      }
+      input.value = args && args[index] !== undefined ? String(args[index]) : param.default;
+    } else {
+      input = document.createElement("input");
+      input.type = "number";
+      input.min = String(param.min);
+      input.max = String(param.max);
+      input.value = args && args[index] !== undefined ? String(args[index]) : String(param.default);
+    }
+    input.dataset.param = param.key;
+    host.appendChild(input);
+  });
+}
+
+function buildEffectRow(view, triggers) {
+  const row = document.createElement("div");
+  row.className = "effect-row";
+  row.dataset.name = view.name || nextEffectName();
+
+  const triggerSelect = document.createElement("select");
+  triggerSelect.className = "effect-trigger";
+  for (const trigger of triggers) {
+    const option = document.createElement("option");
+    option.value = trigger;
+    option.textContent = trigger;
+    triggerSelect.appendChild(option);
+  }
+  if (!triggers.includes(view.trigger)) {
+    const option = document.createElement("option");
+    option.value = view.trigger;
+    option.textContent = view.trigger;
+    triggerSelect.appendChild(option);
+  }
+  triggerSelect.value = view.trigger;
+
+  const actionSelect = document.createElement("select");
+  actionSelect.className = "effect-action";
+  for (const [id, spec] of Object.entries(EFFECT_ACTIONS)) {
+    const option = document.createElement("option");
+    option.value = id;
+    option.textContent = spec.label;
+    actionSelect.appendChild(option);
+  }
+  actionSelect.value = view.action;
+
+  const params = document.createElement("span");
+  params.className = "effect-params";
+  renderEffectParams(params, view.action, view.args);
+  actionSelect.addEventListener("change", () => renderEffectParams(params, actionSelect.value, []));
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "effect-remove";
+  remove.textContent = "×";
+  remove.title = "删除这条效果";
+  remove.addEventListener("click", () => row.remove());
+
+  row.append(
+    document.createTextNode("当 "),
+    triggerSelect,
+    document.createTextNode(" 时 → "),
+    actionSelect,
+    params,
+    remove
+  );
+  return row;
+}
+
+function renderKlEffects(standard) {
+  const host = $("kl-effects");
+  host.innerHTML = "";
+  const triggers = effectTriggers(standard);
+  const views = Object.values(state.klProcedureViews || {});
+  const simple = views.filter((view) => view.simple && EFFECT_ACTIONS[view.action]);
+  state.klAdvancedViews = views.filter((view) => !(view.simple && EFFECT_ACTIONS[view.action]));
+  state.klAdvancedProcedures = state.klAdvancedViews.map((view) => view.raw).filter(Boolean);
+  for (const view of simple) host.appendChild(buildEffectRow(view, triggers));
+  if (!simple.length && !state.klAdvancedViews.length) {
+    const empty = document.createElement("div");
+    empty.className = "kl-empty";
+    empty.textContent = "还没有效果，点下面的“+ 添加效果”。";
+    host.appendChild(empty);
+  }
+  const note = $("kl-advanced-note");
+  if (state.klAdvancedViews.length) {
+    note.hidden = false;
+    note.textContent = `另有 ${state.klAdvancedViews.length} 个高级流程保留原样，不会被傻瓜效果覆盖。`;
+  } else {
+    note.hidden = true;
+    note.textContent = "";
   }
 }
 
-function nextProcedureName() {
-  for (let index = 0; index < 26; index += 1) {
-    const name = String.fromCharCode(97 + index);
-    if (!state.klProcedureNames.includes(name)) return name;
-  }
-  return `p${state.klProcedureNames.length + 1}`;
+function readKlEffects() {
+  return [...document.querySelectorAll("#kl-effects .effect-row")].map((row) => {
+    const action = row.querySelector(".effect-action").value;
+    const spec = EFFECT_ACTIONS[action];
+    const args = [...row.querySelectorAll(".effect-params [data-param]")].map((input) => {
+      const param = spec.params.find((item) => item.key === input.dataset.param);
+      if (param && param.kind === "number") return Number(input.value || 0);
+      return input.value;
+    });
+    return {
+      name: row.dataset.name,
+      trigger: row.querySelector(".effect-trigger").value,
+      action,
+      args,
+    };
+  });
 }
 
-function addKlProcedure() {
-  const name = $("kl-proc-name").value.trim() || "a";
-  if (!/^[A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*$/.test(name)) {
-    status("流程名只能用字母、数字、下划线或中文", "error");
+function addKlEffect() {
+  const host = $("kl-effects");
+  const triggers = [...document.querySelectorAll("#kl-effects .effect-trigger")]
+    .flatMap((select) => [...select.options].map((option) => option.value));
+  const uniqueTriggers = [...new Set(triggers.length ? triggers : ["使用时", "部署", "亡计"])];
+  const used = [...document.querySelectorAll("#kl-effects .effect-row")].map((row) => row.dataset.name);
+  host.appendChild(
+    buildEffectRow(
+      {
+        name: nextEffectName(used),
+        trigger: uniqueTriggers[0],
+        action: "draw",
+        args: ["敌方卡组"],
+      },
+      uniqueTriggers
+    )
+  );
+}
+
+function serializeKlArgument(value) {
+  if (typeof value === "number") return String(value);
+  const text = String(value);
+  return /^[A-Za-z_\u4e00-\u9fff][\w\u4e00-\u9fff]*$/.test(text) ? text : JSON.stringify(text);
+}
+
+function applyKlEffects() {
+  const rows = readKlEffects();
+  if (!rows.length && !state.klAdvancedViews.length) {
+    status("还没有效果，先点“+ 添加效果”", "warn");
     return;
   }
-  if (state.klProcedureNames.includes(name)) {
-    status(`流程 ${name} 已存在`, "error");
-    return;
+  const used = new Set(state.klAdvancedViews.map((view) => view.name));
+  const names = [];
+  const blocks = [];
+  let counter = 1;
+  for (const row of rows) {
+    let name = row.name;
+    if (!name || used.has(name)) {
+      do {
+        name = `e${counter}`;
+        counter += 1;
+      } while (used.has(name));
+    }
+    used.add(name);
+    names.push(name);
+    const filter = TRIGGER_FILTER[row.trigger] || "";
+    const params = row.args.map(serializeKlArgument).join(", ");
+    blocks.push(`    def ${name}`);
+    blocks.push(`        trigger: ${row.trigger}`);
+    if (filter) blocks.push(`        filter: ${filter}`);
+    blocks.push(`        action: ${row.action}(${params})`);
   }
-  const trigger = $("kl-proc-trigger").value;
-  if (!trigger) {
-    status("先选一个触发器", "warn");
-    return;
+  for (const view of state.klAdvancedViews) {
+    names.push(view.name);
+    if (view.raw) blocks.push(view.raw);
   }
-  const filter = $("kl-proc-filter").value;
-  const action = $("kl-proc-action").value;
-  const args = $("kl-proc-args").value.trim();
-  const body = [`    def ${name}`, `        trigger: ${trigger}`];
-  if (filter) body.push(`        filter: ${filter}`);
-  if (action) body.push(`        action: ${action}(${args})`);
 
   const editor = $("kl-editor");
   const lines = editor.value.split("\n");
   const headerPattern = /^\s*(STANDARD|IMPORT|CARD|PROCEDURES)\s*:?\s*$/;
+  const section = ["PROCEDURES", ...blocks];
   const procedureLine = lines.findIndex((line) => /^\s*PROCEDURES\s*:?\s*$/.test(line));
   if (procedureLine < 0) {
     if (lines.length > 0 && lines[lines.length - 1].trim() !== "") lines.push("");
-    lines.push("PROCEDURES", ...body);
+    lines.push(...section);
   } else {
     let end = procedureLine + 1;
     while (end < lines.length && !headerPattern.test(lines[end])) end += 1;
-    if (end > procedureLine + 1 && lines[end - 1].trim() !== "") {
-      lines.splice(end, 0, "");
-      end += 1;
-    }
-    lines.splice(end, 0, ...body);
+    while (end > procedureLine + 1 && lines[end - 1].trim() === "") end -= 1;
+    lines.splice(procedureLine, end - procedureLine, ...section);
   }
   editor.value = lines.join("\n");
-
-  const procedures = Array.isArray(state.klFields.procedures) ? [...state.klFields.procedures] : [];
-  if (!procedures.includes(name)) procedures.push(name);
-  rewriteCardSection({ procedures });
-  state.klProcedureNames = [...state.klProcedureNames, name];
-  checkKlNow(false);
-  status(`已插入流程 ${name}`, "ok");
-  $("kl-proc-name").value = nextProcedureName();
+  rewriteCardSection({ procedures: names });
+  checkKlNow(true);
+  status(`已写入 ${rows.length} 条效果`, "ok");
 }
 
 function insertKlText(text) {
@@ -1243,13 +1454,8 @@ function bind() {
   $("btn-kl-check").addEventListener("click", () => checkKlNow(false));
   $("btn-kl-save").addEventListener("click", saveKl);
   $("btn-kl-compile").addEventListener("click", compileKl);
-  $("btn-kl-add-proc").addEventListener("click", addKlProcedure);
-  $("kl-proc-action").addEventListener("change", (event) => {
-    const args = $("kl-proc-args");
-    if (event.target.value === "draw") args.value = "敌方卡组";
-    else if (event.target.value === "伤害") args.value = "3, 敌方总部";
-    else args.value = "";
-  });
+  $("btn-kl-add-effect").addEventListener("click", addKlEffect);
+  $("btn-kl-apply-effects").addEventListener("click", applyKlEffects);
   $("btn-creator-close").addEventListener("click", closeCreator);
   $("btn-gen-kl").addEventListener("click", () => generateKlPreview(false));
   $("btn-gen-py").addEventListener("click", generatePython);
