@@ -34,6 +34,7 @@ button {
 }
 
 button:hover { border-color: var(--accent); color: #fff; }
+button.accent { border-color: #6d5c2c; background: #3a3320; color: #f0dfae; }
 
 input, select, textarea {
   font: inherit;
@@ -55,33 +56,11 @@ textarea { resize: vertical; }
   place-items: center;
 }
 
-.home-inner {
-  width: min(680px, 90vw);
-  text-align: center;
-}
-
-.home h1 {
-  margin: 0 0 8px;
-  font-size: 40px;
-  letter-spacing: 2px;
-}
-
-.home h1 span {
-  display: block;
-  margin-top: 6px;
-  font-size: 14px;
-  font-weight: normal;
-  letter-spacing: 6px;
-  color: var(--accent);
-}
-
+.home-inner { width: min(680px, 90vw); text-align: center; }
+.home h1 { margin: 0 0 8px; font-size: 40px; letter-spacing: 2px; }
+.home h1 span { display: block; margin-top: 6px; font-size: 14px; font-weight: normal; letter-spacing: 6px; color: var(--accent); }
 .home-hint { color: var(--muted); margin: 0 0 36px; }
-
-.home-actions {
-  display: grid;
-  gap: 12px;
-  justify-items: center;
-}
+.home-actions { display: grid; gap: 12px; justify-items: center; }
 
 .big-button {
   width: min(360px, 80vw);
@@ -90,28 +69,27 @@ textarea { resize: vertical; }
   background: linear-gradient(180deg, #2a352c, #202821);
   border: 1px solid #3d4a41;
 }
-
 .big-button:hover { border-color: var(--accent); background: #2c382e; }
-
 .big-button.ghost { background: transparent; color: var(--muted); }
 
-.home-status {
-  margin-top: 28px;
-  min-height: 22px;
+.link-button {
+  margin-top: 4px;
+  background: transparent;
+  border: none;
   color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
 }
+.link-button:hover { color: var(--accent); }
 
+.home-status { margin-top: 28px; min-height: 22px; color: var(--muted); }
 .home-status.error, .status.error { color: var(--error); }
 .home-status.warn, .status.warn { color: var(--warn); }
 .home-status.ok, .status.ok { color: var(--ok); }
 
 /* ---------- 工作区 ---------- */
 
-.workspace {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-}
+.workspace { display: flex; flex-direction: column; height: 100vh; }
 
 .ws-bar {
   display: flex;
@@ -133,18 +111,12 @@ textarea { resize: vertical; }
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 260px minmax(280px, 1fr) minmax(320px, 1.2fr);
+  grid-template-columns: 280px minmax(0, 1fr);
   gap: 1px;
   background: var(--line);
 }
 
-.pane {
-  background: var(--panel);
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-}
+.pane { background: var(--panel); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 
 .pane-head {
   display: flex;
@@ -159,14 +131,12 @@ textarea { resize: vertical; }
 
 /* 文件树 */
 
-.tree {
-  flex: 1;
-  overflow: auto;
-  padding: 6px 4px 16px;
-  font-size: 13px;
-}
+.tree { flex: 1; overflow: auto; padding: 6px 4px 16px; font-size: 13px; }
 
 .tree-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
   padding: 3px 8px;
   border-radius: 4px;
   cursor: default;
@@ -176,34 +146,21 @@ textarea { resize: vertical; }
 }
 
 .tree-row.dir { cursor: pointer; color: #cfe0d2; }
-.tree-row.file { cursor: pointer; padding-left: 16px; color: var(--text); }
-.tree-row.file:hover, .tree-row.dir:hover { background: #263129; }
+.tree-row.dir:hover { background: #263129; }
+.tree-row.file { cursor: pointer; padding-left: 20px; color: var(--text); }
+.tree-row.file:hover { background: #263129; }
 .tree-row.file.active { background: #33402f; color: #fff; }
+
+.twisty {
+  display: inline-block;
+  width: 14px;
+  flex: none;
+  color: var(--accent);
+  font-size: 11px;
+  text-align: center;
+}
+
 .tree-children { padding-left: 12px; border-left: 1px dashed #2c3730; margin-left: 8px; }
-
-/* 制卡 GUI */
-
-.forge-frame {
-  flex: 1;
-  width: 100%;
-  min-height: 0;
-  border: 0;
-  background: #f4f1e6;
-}
-
-.card-form {
-  padding: 12px;
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.card-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
-.card-form .row { display: flex; gap: 8px; }
-.card-form .row label { flex: 1; }
-.card-form .stats input { text-align: center; }
-.form-actions { display: flex; gap: 8px; margin-top: 6px; }
 
 /* 编辑器 */
 
@@ -224,7 +181,7 @@ textarea { resize: vertical; }
   tab-size: 4;
 }
 
-.kl-actions { display: flex; justify-content: flex-end; }
+.kl-actions { display: flex; gap: 8px; justify-content: flex-end; }
 
 .diagnostics {
   height: 150px;
@@ -235,19 +192,81 @@ textarea { resize: vertical; }
   font-size: 12px;
 }
 
-.diag-line { padding: 2px 0; color: var(--muted); cursor: default; }
+.diag-line { padding: 2px 0; color: var(--muted); }
 .diag-line.info { color: var(--ok); }
 .diag-line.warning { color: var(--warn); }
 .diag-line.error { color: var(--error); cursor: pointer; }
-.diag-line[data-path] { cursor: pointer; }
 
-.link-button {
-  margin-top: 4px;
-  background: transparent;
-  border: none;
-  color: var(--muted);
-  font-size: 12px;
-  text-decoration: underline;
+/* ---------- 新建卡牌弹层 ---------- */
+
+.creator {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.62);
+  display: grid;
+  place-items: center;
+  padding: 3vh 3vw;
 }
 
-.link-button:hover { color: var(--accent); }
+.creator-box {
+  width: min(1400px, 96vw);
+  height: min(880px, 94vh);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.creator-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.creator-head b { font-size: 16px; }
+.creator-hint { color: var(--muted); font-size: 12px; flex: 1; }
+.creator-head button { padding: 2px 10px; }
+
+.creator-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 1px;
+  background: var(--line);
+}
+
+.creator-face { background: #f4f1e6; min-height: 0; }
+.forge-frame { width: 100%; height: 100%; border: 0; display: block; }
+
+.creator-side { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+
+.card-form {
+  padding: 12px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.card-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.card-form .row { display: flex; gap: 8px; }
+.card-form .row label { flex: 1; }
+.card-form .stats input { text-align: center; }
+.form-actions { display: flex; gap: 8px; margin-top: 6px; }
+.form-actions button { flex: 1; }
+
+.creator-preview {
+  border-top: 1px solid var(--line);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 140px;
+}
+.pane-label { font-size: 12px; color: var(--muted); }
+.creator-preview textarea { flex: 1; min-height: 90px; font-family: Consolas, monospace; font-size: 12px; }

@@ -145,14 +145,14 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from main import CardData, CardType, Country, Rarity
-
+{keyword_imports}
 CARD_DATA = CardData(
     type=CardType.{type_name},
     country=Country.{country_name},
     cost={int(data.get("cost", 0) or 0)},
     display_name={json.dumps(name, ensure_ascii=False)},
     text={json.dumps(text, ensure_ascii=False)},
-{art_line}    rare=Rarity.{rarity_name},
+{art_line}{keywords_line}    rare=Rarity.{rarity_name},
     at={int(data.get("at", 0) or 0)},
     df={int(data.get("df", 0) or 0)},
     operation_cost={int(data.get("operation_cost", 0) or 0)},
@@ -227,6 +227,24 @@ def generate_workspace_python(data: dict[str, object]) -> str:
     text = str(data.get("text", ""))
     art = str(data.get("art", "") or "")
     art_line = f'    art="{art}",\n' if art else ""
+    raw_keywords = data.get("keywords") or []
+    if isinstance(raw_keywords, str):
+        raw_keywords = [part.strip() for part in raw_keywords.split(",")]
+    keyword_ids = [
+        str(item).strip().lower()
+        for item in raw_keywords
+        if str(item).strip()
+    ] if isinstance(raw_keywords, list) else []
+    keyword_names: list[str] = []
+    keyword_imports = ""
+    for keyword_id in keyword_ids:
+        identifier = "".join(char if char.isalnum() or char == "_" else "_" for char in keyword_id)
+        if not identifier or not identifier[0].isalpha():
+            continue
+        alias = identifier.upper()
+        keyword_imports += f"from mods.kards.code.keywords.{identifier} import KEYWORD as {alias}\n"
+        keyword_names.append(alias)
+    keywords_line = f"    keywords=[{', '.join(keyword_names)}],\n" if keyword_names else ""
     return f"""# {name}
 import sys
 from pathlib import Path
@@ -239,14 +257,14 @@ for _parent in _ROOT.parents:
         break
 
 from main import CardData, CardType, Country, Rarity
-
+{keyword_imports}
 CARD_DATA = CardData(
     type=CardType.{type_name},
     country=Country.{country_name},
     cost={int(data.get("cost", 0) or 0)},
     display_name={json.dumps(name, ensure_ascii=False)},
     text={json.dumps(text, ensure_ascii=False)},
-{art_line}    rare=Rarity.{rarity_name},
+{art_line}{keywords_line}    rare=Rarity.{rarity_name},
     at={int(data.get("at", 0) or 0)},
     df={int(data.get("df", 0) or 0)},
     operation_cost={int(data.get("operation_cost", 0) or 0)},
@@ -491,6 +509,38 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
                     "workspace": self.workspace_payload(),
                 }
             )
+            return
+        if parsed.path == "/api/kl/compile":
+            if not isinstance(payload, dict):
+                self.send_json({"ok": False, "error": "请求体必须是对象"}, 400)
+                return
+            source = payload.get("source")
+            if not isinstance(source, str):
+                self.send_json({"ok": False, "error": "需要 source"}, 400)
+                return
+            try:
+                declarations = parse_kl(source)
+            except KLError as exc:
+                self.send_json({"ok": False, "error": f"KL 语法错误：{exc}"}, 400)
+                return
+            items: list[dict[str, object]] = []
+            for declaration in declarations:
+                fields = declaration.get("fields") if isinstance(declaration, dict) else None
+                if not isinstance(fields, dict):
+                    continue
+                data = dict(fields)
+                card_id = _safe_id(data.get("id") or data.get("name"))
+                data["id"] = card_id
+                file_id = card_id[5:] if card_id.startswith("card_") else card_id
+                _, folder = COUNTRY_MAP.get(str(data.get("country", "soviet")), ("SOVIET", "Soviet"))
+                items.append(
+                    {
+                        "name": str(data.get("name", "")),
+                        "path": f"code/cards/{folder}/card_{file_id}.py",
+                        "python": generate_workspace_python(data),
+                    }
+                )
+            self.send_json({"ok": True, "items": items})
             return
         if parsed.path == "/api/ws/card":
             if not isinstance(payload, dict):
