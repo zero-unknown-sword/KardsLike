@@ -43,54 +43,8 @@
       </aside>
 
       <section class="pane card-pane">
-        <div class="pane-head">制卡 GUI</div>
-        <form id="card-form" class="card-form" autocomplete="off">
-          <label>名称<input id="f-name" value="测试单位"></label>
-          <label>ID<input id="f-id" value="card_test_unit"></label>
-          <div class="row">
-            <label>类型<select id="f-type">
-              <option value="infantry">步兵</option>
-              <option value="tank">坦克</option>
-              <option value="artillery">火炮</option>
-              <option value="fighter">战斗机</option>
-              <option value="bomber">轰炸机</option>
-              <option value="order">指令</option>
-              <option value="countermeasure">反制</option>
-            </select></label>
-            <label>国家<select id="f-country">
-              <option value="germany">德国</option>
-              <option value="britain">英国</option>
-              <option value="soviet" selected>苏联</option>
-              <option value="usa">美国</option>
-              <option value="japan">日本</option>
-              <option value="italy">意大利</option>
-              <option value="france">法国</option>
-              <option value="poland">波兰</option>
-              <option value="finland">芬兰</option>
-              <option value="anzac">澳新</option>
-              <option value="neutral">中立</option>
-            </select></label>
-            <label>稀有度<select id="f-rarity">
-              <option value="standard">标准</option>
-              <option value="limited">限定</option>
-              <option value="special">特殊</option>
-              <option value="elite">精英</option>
-            </select></label>
-          </div>
-          <div class="row stats">
-            <label>CT<input id="f-cost" type="number" min="0" max="99" value="1"></label>
-            <label>OC<input id="f-oc" type="number" min="0" max="9" value="1"></label>
-            <label>AT<input id="f-at" type="number" min="0" max="99" value="2"></label>
-            <label>DF<input id="f-df" type="number" min="0" max="99" value="3"></label>
-          </div>
-          <label>关键词<input id="f-keywords" placeholder="guard, blitz"></label>
-          <label>卡图<input id="f-art" placeholder="test_unit.png"></label>
-          <label>描述<textarea id="f-text" rows="4">部署：抽 1 张牌。</textarea></label>
-          <div class="form-actions">
-            <button type="button" id="btn-gen-kl">生成 KL</button>
-            <button type="button" id="btn-gen-py">生成并保存 Python</button>
-          </div>
-        </form>
+        <div class="pane-head">制卡 GUI · DIY 卡面</div>
+        <iframe id="forge-frame" class="forge-frame" title="KARDS DIY" src="/forge/"></iframe>
       </section>
 
       <section class="pane editor-pane">
@@ -100,6 +54,7 @@
             <button id="tab-kl" type="button">卡牌 KL</button>
           </nav>
           <span id="editor-path" class="editor-path">未打开文件</span>
+          <button id="btn-new-file" class="small-button" type="button">新建文件</button>
           <button id="btn-save-file" class="small-button" type="button">保存</button>
         </div>
         <div id="panel-file" class="editor-panel active">
@@ -108,6 +63,7 @@
         <div id="panel-kl" class="editor-panel">
           <textarea id="kl-editor" spellcheck="false"></textarea>
           <div class="kl-actions">
+            <button id="btn-kl-save" class="small-button" type="button">保存为 .kl</button>
             <button id="btn-kl-check" class="small-button" type="button">校验 KL</button>
           </div>
         </div>

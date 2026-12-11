@@ -223,47 +223,31 @@ async function scaffold() {
   }
 }
 
-function formData() {
-  return {
-    id: $("f-id").value.trim() || "card_new_card",
-    name: $("f-name").value.trim() || "未命名卡牌",
-    type: $("f-type").value,
-    country: $("f-country").value,
-    rarity: $("f-rarity").value,
-    cost: Number($("f-cost").value || 0),
-    operation_cost: Number($("f-oc").value || 0),
-    at: Number($("f-at").value || 0),
-    df: Number($("f-df").value || 0),
-    keywords: $("f-keywords").value,
-    art: $("f-art").value.trim(),
-    text: $("f-text").value,
-  };
-}
-
-async function generateKl() {
+async function newFile() {
   if (!state.workspace) return;
+  const path = prompt("新文件路径（相对工作区）", "code/cards/Germany/card_new_card.py");
+  if (!path) return;
   try {
-    const data = await api("/api/ws/card", formData());
-    $("kl-editor").value = data.kl;
-    switchTab("kl");
-    status(`KL 已生成（目标 ${data.path}）`, "ok");
+    const data = await api("/api/ws/file", { path, content: "" });
+    if (data.workspace) showWorkspace(data.workspace);
+    await openFile(path);
+    status(`已创建 ${path}`, "ok");
   } catch (error) {
-    status(`生成失败：${error.message}`, "error");
+    status(`新建失败：${error.message}`, "error");
   }
 }
 
-async function generatePython() {
+async function saveKl() {
   if (!state.workspace) return;
+  const path = prompt("KL 保存路径（相对工作区）", "code/cards/card_draft.kl");
+  if (!path) return;
   try {
-    const data = await api("/api/ws/card", formData());
-    $("kl-editor").value = data.kl;
-    const saved = await api("/api/ws/file", { path: data.path, content: data.python });
-    renderDiagnostics(saved.diagnostics || []);
-    if (saved.workspace) showWorkspace(saved.workspace);
-    await openFile(data.path);
-    status(`已写入 ${data.path}`, "ok");
+    const data = await api("/api/ws/file", { path, content: $("kl-editor").value });
+    renderDiagnostics(data.diagnostics || []);
+    if (data.workspace) showWorkspace(data.workspace);
+    status(`已保存 ${path}`, "ok");
   } catch (error) {
-    status(`写入失败：${error.message}`, "error");
+    status(`保存失败：${error.message}`, "error");
   }
 }
 
@@ -294,9 +278,9 @@ function bind() {
   $("btn-validate").addEventListener("click", validateWorkspace);
   $("btn-scaffold").addEventListener("click", scaffold);
   $("btn-save-file").addEventListener("click", saveCurrent);
-  $("btn-gen-kl").addEventListener("click", generateKl);
-  $("btn-gen-py").addEventListener("click", generatePython);
+  $("btn-new-file").addEventListener("click", newFile);
   $("btn-kl-check").addEventListener("click", checkKl);
+  $("btn-kl-save").addEventListener("click", saveKl);
   $("tab-file").addEventListener("click", () => switchTab("file"));
   $("tab-kl").addEventListener("click", () => switchTab("kl"));
 }
