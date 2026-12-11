@@ -18,6 +18,11 @@ const state = {
   klProcedureViews: {},
   klAdvancedViews: [],
   klAdvancedProcedures: [],
+  cardIndex: null,
+  cardIndexPromise: null,
+  previewTab: "kl",
+  faceSignature: "",
+  relatedTimer: 0,
   validateTimer: 0,
   klTimer: 0,
   creatorTimer: 0,
@@ -218,6 +223,8 @@ function showHome() {
 
 function showWorkspace(workspace) {
   state.workspace = workspace;
+  state.cardIndex = null;
+  state.cardIndexPromise = null;
   $("home").hidden = true;
   $("workspace").hidden = false;
   $("ws-name").textContent = workspace.name || "工作区";
@@ -1314,7 +1321,13 @@ function openCreator() {
   if (!state.workspace) return;
   $("creator").hidden = false;
   $("creator-kl").value = "";
-  setTimeout(syncCardFace, 60);
+  $("creator-py").value = "";
+  $("preview-path").textContent = "";
+  state.faceSignature = "";
+  switchPreview("kl");
+  updateArtPreview();
+  scheduleRelatedPreview();
+  setTimeout(syncCardFace, 80);
 }
 
 function closeCreator() {
@@ -1356,10 +1369,35 @@ function artUrl(data) {
   return `/api/ws/asset?path=${encodeURIComponent(path)}`;
 }
 
+function updateArtPreview() {
+  const art = $("f-art").value.trim();
+  const statusEl = $("art-status");
+  const preview = $("art-preview");
+  const image = $("art-preview-img");
+  if (!art) {
+    statusEl.textContent = "未选择图片";
+    preview.hidden = true;
+    image.removeAttribute("src");
+    return;
+  }
+  statusEl.textContent = `使用卡图：${art}`;
+  const url = artUrl({ art, country: $("f-country").value });
+  if (url) {
+    image.src = url;
+    preview.hidden = false;
+  } else {
+    preview.hidden = true;
+  }
+}
+
 function syncCardFace() {
+  if ($("creator").hidden) return;
   const win = forgeWindow();
   if (!win || typeof win.kardsForgeApply !== "function") return;
   const data = formData();
+  const signature = JSON.stringify(data);
+  if (signature === state.faceSignature) return;
+  state.faceSignature = signature;
   try {
     win.kardsForgeApply({
       name: data.name,
@@ -1380,9 +1418,9 @@ function syncCardFace() {
 
 function scheduleCardFace() {
   clearTimeout(state.creatorTimer);
-  state.creatorTimer = setTimeout(syncCardFace, 120);
+  state.creatorTimer = setTimeout(syncCardFace, 180);
   clearTimeout(state.previewTimer);
-  state.previewTimer = setTimeout(() => generateKlPreview(true), 260);
+  state.previewTimer = setTimeout(() => generateKlPreview(true), 620);
 }
 
 async function uploadArt(file) {
@@ -1401,6 +1439,9 @@ async function uploadArt(file) {
     });
     const name = data.path.split("/").pop();
     $("f-art").value = name;
+    updateArtPreview();
+    $("art-status").textContent = `已选择：${name}`;
+    state.faceSignature = "";
     syncCardFace();
     status(`卡图已保存到 ${data.path}`, "ok");
   } catch (error) {
@@ -1408,10 +1449,94 @@ async function uploadArt(file) {
   }
 }
 
+function switchPreview(tab) {
+  state.previewTab = tab === "py" ? "py" : "kl";
+  $("creator-kl").hidden = state.previewTab !== "kl";
+  $("creator-py").hidden = state.previewTab !== "py";
+  $("btn-preview-kl").classList.toggle("active", state.previewTab === "kl");
+  $("btn-preview-py").classList.toggle("active", state.previewTab === "py");
+}
+
+function wrapBold() {
+  const textarea = $("f-text");
+  const start = textarea.selectionStart;
+  const end = textarea.selectionEnd;
+  if (start === end) {
+    status("先选中要加粗的文字", "warn");
+    return;
+  }
+  const selected = textarea.value.slice(start, end);
+  const wrapped = `**${selected}**`;
+  textarea.value = textarea.value.slice(0, start) + wrapped + textarea.value.slice(end);
+  textarea.selectionStart = start + 2;
+  textarea.selectionEnd = start + 2 + selected.length;
+  textarea.focus();
+  scheduleCardFace();
+}
+
+async function loadCardIndex() {
+  if (state.cardIndex) return;
+  if (!state.cardIndexPromise) {
+    state.cardIndexPromise = api("/api/ws/cards").then((data) => {
+      state.cardIndex = data.cards || [];
+      return state.cardIndex;
+    }).catch((error) => {
+      state.cardIndexPromise = null;
+      throw error;
+    });
+  }
+  await state.cardIndexPromise;
+}
+
+function scheduleRelatedPreview() {
+  clearTimeout(state.relatedTimer);
+  state.relatedTimer = setTimeout(renderRelatedPreview, 220);
+}
+
+async function renderRelatedPreview() {
+  const host = $("related-preview");
+  const names = $("f-related")
+    .value.split(/[,，]/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  host.innerHTML = "";
+  if (!names.length) return;
+  try {
+    await loadCardIndex();
+  } catch (error) {
+    host.textContent = `卡牌索引读取失败：${error.message}`;
+    return;
+  }
+  for (const name of names.slice(0, 12)) {
+    const card = (state.cardIndex || []).find(
+      (item) => item.name === name || item.art_stem === name
+    );
+    const figure = document.createElement("figure");
+    figure.className = "related-card";
+    if (card && card.art_url) {
+      const image = document.createElement("img");
+      image.src = card.art_url;
+      image.alt = name;
+      image.loading = "lazy";
+      const caption = document.createElement("figcaption");
+      caption.textContent = name;
+      figure.append(image, caption);
+    } else {
+      figure.classList.add("missing");
+      figure.textContent = name;
+      figure.title = "没有找到这张卡的卡图";
+    }
+    host.appendChild(figure);
+  }
+}
+
 async function generateKlPreview(silent) {
+  if ($("creator").hidden) return;
   try {
     const data = await api("/api/ws/card", formData());
     $("creator-kl").value = data.kl;
+    $("creator-py").value = data.python;
+    $("preview-path").textContent = data.path;
     if (!silent) status(`KL 已生成（目标 ${data.path}）`, "ok");
   } catch (error) {
     if (!silent) status(`生成失败：${error.message}`, "error");
@@ -1423,6 +1548,8 @@ async function generatePython() {
   try {
     const data = await api("/api/ws/card", formData());
     $("creator-kl").value = data.kl;
+    $("creator-py").value = data.python;
+    $("preview-path").textContent = data.path;
     const saved = await api("/api/ws/file", { path: data.path, content: data.python });
     renderDiagnostics(saved.diagnostics || []);
     if (saved.workspace) showWorkspace(saved.workspace);
@@ -1459,11 +1586,21 @@ function bind() {
   $("btn-creator-close").addEventListener("click", closeCreator);
   $("btn-gen-kl").addEventListener("click", () => generateKlPreview(false));
   $("btn-gen-py").addEventListener("click", generatePython);
+  $("btn-pick-art").addEventListener("click", () => {
+    const input = $("f-art-file");
+    input.value = "";
+    input.click();
+  });
   $("f-art-file").addEventListener("change", (event) => {
     const file = event.target.files && event.target.files[0];
-    uploadArt(file);
-    event.target.value = "";
+    if (file) uploadArt(file);
   });
+  $("f-art").addEventListener("input", updateArtPreview);
+  $("f-country").addEventListener("change", updateArtPreview);
+  $("f-related").addEventListener("input", scheduleRelatedPreview);
+  $("btn-bold-text").addEventListener("click", wrapBold);
+  $("btn-preview-kl").addEventListener("click", () => switchPreview("kl"));
+  $("btn-preview-py").addEventListener("click", () => switchPreview("py"));
   $("forge-frame").addEventListener("load", syncCardFace);
   document.querySelectorAll("#card-form input, #card-form select, #card-form textarea").forEach((element) => {
     element.addEventListener("input", scheduleCardFace);

@@ -366,8 +366,8 @@ textarea { resize: vertical; }
 }
 
 .creator-box {
-  width: min(1400px, 96vw);
-  height: min(880px, 94vh);
+  width: min(1800px, 98vw);
+  height: min(900px, 96vh);
   display: flex;
   flex-direction: column;
   background: var(--panel);
@@ -392,7 +392,7 @@ textarea { resize: vertical; }
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 420px;
+  grid-template-columns: minmax(0, 1fr) 440px minmax(340px, 33.33%);
   gap: 1px;
   background: var(--line);
 }
@@ -400,7 +400,7 @@ textarea { resize: vertical; }
 .creator-face { background: #f4f1e6; min-height: 0; }
 .forge-frame { width: 100%; height: 100%; border: 0; display: block; }
 
-.creator-side { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+.creator-form-col { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
 
 .card-form {
   padding: 12px;
@@ -413,20 +413,64 @@ textarea { resize: vertical; }
 .card-form .row { display: flex; gap: 8px; }
 .card-form .row label { flex: 1; }
 .card-form .stats input { text-align: center; }
-.card-form .file-row input[type="file"] { padding: 3px 4px; font-size: 11px; }
+.field-hint { color: #7c8a80; font-size: 10px; line-height: 1.4; }
+.field-row { display: flex; align-items: center; gap: 8px; }
+.file-status { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.art-preview { display: flex; justify-content: center; padding: 4px; background: #131915; border: 1px solid #263129; border-radius: 6px; }
+.art-preview img { max-height: 140px; max-width: 100%; border-radius: 4px; }
+.related-preview { display: flex; flex-wrap: wrap; gap: 6px; min-height: 10px; }
+.related-card {
+  width: 86px;
+  margin: 0;
+  padding: 3px;
+  background: #151b17;
+  border: 1px solid #263129;
+  border-radius: 5px;
+  font-size: 10px;
+  color: var(--muted);
+  text-align: center;
+}
+.related-card img { width: 100%; display: block; border-radius: 3px; }
+.related-card figcaption { margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.related-card.missing { padding: 8px 4px; color: var(--warn); }
+.field-block { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.field-title { display: flex; align-items: center; gap: 8px; }
+.mini-button { padding: 1px 8px; font-size: 11px; }
 .form-actions { display: flex; gap: 8px; margin-top: 6px; }
 .form-actions button { flex: 1; }
 
-.creator-preview {
-  border-top: 1px solid var(--line);
-  padding: 8px 12px;
+.creator-preview-col {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-height: 140px;
+  min-height: 0;
+  background: var(--panel);
 }
-.pane-label { font-size: 12px; color: var(--muted); }
-.creator-preview textarea { flex: 1; min-height: 90px; font-family: Consolas, monospace; font-size: 12px; }
+.preview-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel-2);
+}
+.preview-tab {
+  padding: 3px 10px;
+  font-size: 12px;
+  background: transparent;
+}
+.preview-tab.active { background: #33402f; border-color: #445243; color: #fff; }
+.preview-path { color: var(--muted); font-size: 11px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.creator-preview-col textarea {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  font-family: Consolas, "Cascadia Mono", monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: none;
+}
 
 /* 上次工作区可用时高亮 */
 .big-button.available {

@@ -3,6 +3,9 @@
 	"use strict";
 
 	var currentImage = "";
+	var currentType = "";
+	var currentFaction = "";
+	var currentRarity = "";
 
 	var TYPE_NAMES = {
 		infantry: "步兵",
@@ -43,6 +46,26 @@
 		if (element.innerText !== text) element.innerText = text;
 	}
 
+	function escapeHtml(text) {
+		return String(text)
+			.replace(/&/g, "&amp;")
+			.replace(/</g, "&lt;")
+			.replace(/>/g, "&gt;");
+	}
+
+	function renderCardText(value) {
+		var text = value === null || value === undefined ? "" : String(value);
+		var escaped = escapeHtml(text).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+		return escaped.replace(/\n/g, "<br>");
+	}
+
+	function setRichText(id, value) {
+		var element = textOf(id);
+		if (!element) return;
+		var html = renderCardText(value);
+		if (element.innerHTML !== html) element.innerHTML = html;
+	}
+
 	function setImage(url) {
 		var image = textOf("picture-img");
 		if (!image) return;
@@ -66,20 +89,23 @@
 
 	function apply(data) {
 		if (!data) return;
-		if (typeof data.type === "string" && typeof window.setTypeByName === "function") {
+		if (typeof data.type === "string" && data.type !== currentType && typeof window.setTypeByName === "function") {
+			currentType = data.type;
 			window.setTypeByName(TYPE_NAMES[data.type] || data.type);
 		}
-		if (typeof data.faction === "string" && typeof window.setFactionByName === "function") {
+		if (typeof data.faction === "string" && data.faction !== currentFaction && typeof window.setFactionByName === "function") {
+			currentFaction = data.faction;
 			window.setFactionByName(data.faction);
 		}
-		if (typeof data.rarity === "string" && typeof window.setRarityByName === "function") {
+		if (typeof data.rarity === "string" && data.rarity !== currentRarity && typeof window.setRarityByName === "function") {
+			currentRarity = data.rarity;
 			window.setRarityByName(RARITY_NAMES[data.rarity] || data.rarity);
 		}
 		if (typeof data.set === "string" && typeof window.setSetByName === "function") {
 			window.setSetByName(data.set);
 		}
 		setPlainText("title", data.name);
-		setPlainText("b-text", data.text);
+		setRichText("b-text", data.text);
 		setNumber("kredit", data.cost, "onKreditInput", true);
 		setNumber("opredit", data.operation_cost, "onOpeditInput", true);
 		setNumber("attack", data.at, "onAttackInput", true);

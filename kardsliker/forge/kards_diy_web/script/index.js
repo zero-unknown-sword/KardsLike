@@ -425,19 +425,46 @@ function decreaseTitleFontSize()
 	if (parseInt(title.style.fontSize.replace("px","")) > 1) title.style.fontSize = parseInt(title.style.fontSize.replace("px","")) - 1 + "px";
 }
 
+function downloadCardImage(imgData, name)
+{
+	var blob = dataURLtoBlob(imgData);
+	var objurl = URL.createObjectURL(blob);
+	var link = document.createElement("a");
+	link.download = name + ".png";
+	link.href = objurl;
+	link.click();
+	setTimeout(function () { URL.revokeObjectURL(objurl); }, 1000);
+}
+
 function onSaveBClick()
 {
 	showTemporaryMessage("正在导出卡图，请稍后......");
+	var cardName = (title.innerText || "卡图").trim().replace(/[\\/:*?"<>|]/g, "_") || "卡图";
 	html2canvas(main,{useCORS:true, backgroundColor: null}).then(canvas => {
 		if (window.confirm("是否进行模糊处理（若进行模糊处理，可以抗锯齿，更接近原版，但会损失一些清晰度）？")) StackBlur.canvasRGB(canvas, 0, 0, canvas.width, canvas.height, 1);
-		var link = document.createElement("a");
-		var imgData = canvas.toDataURL({format: 'png', quality:1});
-		var blob = dataURLtoBlob(imgData);
-		var objurl = URL.createObjectURL(blob);
-		link.download = "卡图.png";
-		link.href = objurl;
-		link.click();
-		showTemporaryMessage("卡图导出完成！请查看浏览器下载");
+		var imgData = canvas.toDataURL("image/png");
+		fetch("/api/forge/export", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ data: imgData, name: cardName + ".png" })
+		})
+			.then(response => response.json().then(data => ({ ok: response.ok, data: data })))
+			.then(result => {
+				if (result.data && result.data.ok) {
+					showTemporaryMessage("卡图已保存到 " + result.data.path);
+					return;
+				}
+				if (result.data && result.data.error === "已取消保存") {
+					showTemporaryMessage("已取消导出");
+					return;
+				}
+				downloadCardImage(imgData, cardName);
+				showTemporaryMessage("服务端保存失败，已改为浏览器下载");
+			})
+			.catch(() => {
+				downloadCardImage(imgData, cardName);
+				showTemporaryMessage("已改为浏览器下载，请查看下载目录");
+			});
 	});
 }
 

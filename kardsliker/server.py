@@ -19,7 +19,7 @@ import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from kl_s import analyze_s, load_standard
 import workspace
@@ -312,6 +312,189 @@ def load_keywords() -> list[dict[str, str]]:
     return result
 
 
+def _extract_field(pattern: str, text: str) -> str:
+    """从卡牌源码里提取一个字符串字段。
+
+    Args:
+        pattern: 正则表达式，第一个分组为字段值
+        text: 源码
+
+    Returns:
+        字段值，找不到时为空字符串
+    """
+    match = re.search(pattern, text)
+    return match.group(1) if match else ""
+
+
+def _serve_url(path: Path) -> str:
+    """把磁盘路径转换成浏览器可访问的图片地址。
+
+    Args:
+        path: 图片文件
+
+    Returns:
+        图片 URL，不在可服务目录内时为空字符串
+    """
+    resolved = path.resolve()
+    mods_root = (GAME_ROOT / "mods").resolve()
+    if resolved.is_relative_to(mods_root):
+        relative = resolved.relative_to(PROJECT_ROOT).as_posix()
+        return f"/api/asset?path={quote(relative)}"
+    if CURRENT_WORKSPACE is not None:
+        try:
+            relative = resolved.relative_to(CURRENT_WORKSPACE.resolve()).as_posix()
+            return f"/api/ws/asset?path={quote(relative)}"
+        except ValueError:
+            return ""
+    return ""
+
+
+def _find_art(mod_root: Path, country: str, art_name: str) -> Path | None:
+    """在 mod 的 assets/cards 下查找卡图。
+
+    Args:
+        mod_root: mod 根目录
+        country: 国家枚举名
+        art_name: art 字段里的文件名
+
+    Returns:
+        找到的图片路径
+    """
+    _, folder = COUNTRY_MAP.get(country.lower(), ("", "Neutral"))
+    cards_root = mod_root / "assets" / "cards"
+    if art_name:
+        candidate = cards_root / folder / art_name
+        if candidate.is_file():
+            return candidate
+        if cards_root.is_dir():
+            for path in cards_root.rglob(art_name):
+                if path.is_file():
+                    return path
+    return None
+
+
+CARD_IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif", ".bmp"}
+
+
+def build_card_index(workspace_root: Path | None) -> list[dict[str, object]]:
+    """扫描工作区与所有 mod，生成卡名/卡图索引。
+
+    Args:
+        workspace_root: 当前打开的工作区，可以为 None
+
+    Returns:
+        卡牌元数据列表
+    """
+    roots: list[Path] = []
+    if workspace_root is not None and workspace_root.is_dir():
+        roots.append(workspace_root)
+    mods_root = GAME_ROOT / "mods"
+    if mods_root.is_dir():
+        roots.extend(path for path in sorted(mods_root.iterdir()) if path.is_dir())
+
+    cards: dict[tuple[str, str], dict[str, object]] = {}
+    seen_roots: set[Path] = set()
+    for mod_root in roots:
+        try:
+            resolved = mod_root.resolve()
+        except OSError:
+            continue
+        if resolved in seen_roots:
+            continue
+        seen_roots.add(resolved)
+        cards_dir = mod_root / "code" / "cards"
+        if cards_dir.is_dir():
+            for path in cards_dir.rglob("*.py"):
+                if path.name == "__init__.py":
+                    continue
+                try:
+                    source = path.read_text(encoding="utf-8")
+                except (OSError, UnicodeDecodeError):
+                    continue
+                display_name = _extract_field(
+                    r"display_name\s*=\s*[\"']((?:\\.|[^\"'])*)[\"']", source
+                )
+                art_name = _extract_field(r"art\s*=\s*[\"']([^\"']+)[\"']", source)
+                country = _extract_field(r"country\s*=\s*Country\.(\w+)", source)
+                name = display_name or path.stem.removeprefix("card_")
+                art_path = _find_art(mod_root, country, art_name)
+                if art_path is None and art_name:
+                    art_path = _find_art(mod_root, country, Path(art_name).name)
+                art_url = _serve_url(art_path) if art_path is not None else ""
+                cards.setdefault(
+                    (name, art_name or path.stem),
+                    {
+                        "name": name,
+                        "art_stem": Path(art_name).stem if art_name else path.stem,
+                        "art_url": art_url,
+                        "mod": mod_root.name,
+                        "source": "card",
+                    },
+                )
+        assets_root = mod_root / "assets" / "cards"
+        if assets_root.is_dir():
+            for path in assets_root.rglob("*"):
+                if not path.is_file() or path.suffix.lower() not in CARD_IMAGE_SUFFIXES:
+                    continue
+                name = path.stem
+                art_url = _serve_url(path)
+                cards.setdefault(
+                    (name, name),
+                    {
+                        "name": name,
+                        "art_stem": path.stem,
+                        "art_url": art_url,
+                        "mod": mod_root.name,
+                        "source": "asset",
+                    },
+                )
+    return sorted(cards.values(), key=lambda item: str(item.get("name", "")))
+
+
+def _save_data_url(data_url: str, target: Path) -> None:
+    """把 base64 data URL 写入文件。
+
+    Args:
+        data_url: data:image/png;base64,...
+        target: 目标文件
+    """
+    header, encoded = data_url.split(",", 1)
+    if "base64" not in header:
+        raise ValueError("只支持 base64 data URL")
+    target.write_bytes(base64.b64decode(encoded))
+
+
+def _ask_save_path(default_name: str) -> str | None:
+    """弹出保存文件对话框。
+
+    Args:
+        default_name: 默认文件名
+
+    Returns:
+        选中的绝对路径，取消时返回 None
+    """
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+    except Exception:  # noqa: BLE001 - 没有 tkinter 时由调用方处理
+        return None
+    try:
+        window = tk.Tk()
+        window.withdraw()
+        window.attributes("-topmost", True)  # pyright: ignore[reportUnknownMemberType]
+        path = filedialog.asksaveasfilename(
+            title="导出卡图",
+            defaultextension=".png",
+            initialfile=default_name,
+            filetypes=[("PNG 图片", "*.png")],
+        )
+        window.destroy()
+    except Exception:  # noqa: BLE001 - 对话框异常时返回取消
+        return None
+    return str(Path(path).resolve()) if path else None
+
+
+
 def generate_workspace_python(data: dict[str, object]) -> str:
     """生成适合独立工作区的卡牌 Python 文件。
 
@@ -493,6 +676,21 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
                 return
             self.serve_file(path)
             return
+        if parsed.path == "/api/ws/cards":
+            self.send_json({"ok": True, "cards": build_card_index(CURRENT_WORKSPACE)})
+            return
+        if parsed.path == "/api/asset":
+            relative = parse_qs(parsed.query).get("path", [""])[0]
+            path = (PROJECT_ROOT / relative).resolve()
+            mods_root = (GAME_ROOT / "mods").resolve()
+            if not path.is_relative_to(mods_root) or not path.is_file():
+                self.send_json({"ok": False, "error": "资源不存在"}, 404)
+                return
+            if path.suffix.lower() not in CARD_IMAGE_SUFFIXES:
+                self.send_json({"ok": False, "error": "不是图片资源"}, 400)
+                return
+            self.serve_file(path)
+            return
         if parsed.path == "/api/keywords":
             self.send_json({"ok": True, "keywords": load_keywords()})
             return
@@ -628,6 +826,29 @@ class KardsLikerHandler(BaseHTTPRequestHandler):
                 self.send_json({"ok": False, "error": f"写入失败: {exc}"}, 400)
                 return
             self.send_json({"ok": True, "path": relative})
+            return
+        if parsed.path == "/api/forge/export":
+            if not isinstance(payload, dict):
+                self.send_json({"ok": False, "error": "请求体必须是对象"}, 400)
+                return
+            raw = payload.get("data")
+            if not isinstance(raw, str) or "," not in raw:
+                self.send_json({"ok": False, "error": "需要图片 data URL"}, 400)
+                return
+            default_name = _safe_asset_name(payload.get("name") or "卡图.png")
+            if not default_name.lower().endswith(".png"):
+                default_name += ".png"
+            target_text = _ask_save_path(default_name)
+            if not target_text:
+                self.send_json({"ok": False, "error": "已取消保存"}, 400)
+                return
+            target = Path(target_text)
+            try:
+                _save_data_url(raw, target)
+            except (ValueError, OSError) as exc:
+                self.send_json({"ok": False, "error": f"保存失败: {exc}"}, 400)
+                return
+            self.send_json({"ok": True, "path": str(target)})
             return
         if parsed.path == "/api/ws/validate":
             root = CURRENT_WORKSPACE
