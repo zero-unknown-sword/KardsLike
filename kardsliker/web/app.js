@@ -1552,6 +1552,8 @@ async function generatePython() {
     $("creator-py").value = data.python;
     $("preview-path").textContent = data.path;
     const saved = await api("/api/ws/file", { path: data.path, content: data.python });
+    state.cardIndex = null;
+    state.cardIndexPromise = null;
     renderDiagnostics(saved.diagnostics || []);
     if (saved.workspace) showWorkspace(saved.workspace);
     closeCreator();
