@@ -30,7 +30,10 @@ from pygame.font import Font
 from pygame.time import Clock
 
 # 保证以文件方式启动时也能导入同目录的 tools 与 mods
-_PACKAGE_ROOT = str(Path(__file__).resolve().parent)
+# PyInstaller onedir 下 __file__ 位于 _internal, 资源根目录改用 sys._MEIPASS
+_MEIPASS = getattr(sys, "_MEIPASS", None)
+_APP_ROOT: Path = Path(str(_MEIPASS)) if _MEIPASS else Path(__file__).resolve().parent
+_PACKAGE_ROOT = str(_APP_ROOT)
 if _PACKAGE_ROOT not in sys.path:
     sys.path.insert(0, _PACKAGE_ROOT)
 
@@ -5077,7 +5080,7 @@ def _load_module(module_name: str, path: Path) -> Any:
     import importlib
     import importlib.util
     sys.modules.setdefault("main", sys.modules[__name__])
-    package_root = str(Path(__file__).resolve().parent)
+    package_root = str(_APP_ROOT)
     if package_root not in sys.path:
         sys.path.insert(0, package_root)
     sys.modules.pop(module_name, None)
@@ -5358,7 +5361,7 @@ def load_mods() -> None:
     """
     if TYPE_CHECKING:
         return
-    mods_dir = Path(__file__).resolve().parent / "mods"
+    mods_dir = _APP_ROOT / "mods"
     if not mods_dir.is_dir():
         return
     cards.mods_dir = mods_dir
@@ -5447,7 +5450,7 @@ DECKS: dict[str, list[str]] = {DEFAULT_DECK_NAME: DEFAULT_DECK_POOL}
 """已命名的卡组, 默认卡组为测试卡组"""
 DEFAULT_DECK: str = DEFAULT_DECK_NAME
 """当前默认卡组名"""
-DECK_DIR: Path = Path(__file__).resolve().parent / "mods" / "kards" / "data" / "decks"
+DECK_DIR: Path = _APP_ROOT / "mods" / "kards" / "data" / "decks"
 """卡组数据目录"""
 _decks_loaded: bool = False
 
@@ -5608,7 +5611,7 @@ def validate_deck(
     return errors
 
 
-DECK_CODE_FILE: Path = Path(__file__).resolve().parent / "mods" / "kards" / "data" / "deckcodes.json"
+DECK_CODE_FILE: Path = _APP_ROOT / "mods" / "kards" / "data" / "deckcodes.json"
 """官方两字符卡组代码映射"""
 _COUNTRY_CODES: dict[Country, str] = {
     Country.GERMANY: "1",
@@ -5813,11 +5816,11 @@ class Status:
     """当前场景"""
 
 
-SAVE_DIR: Path = Path(__file__).resolve().parent / "saves"
+SAVE_DIR: Path = _APP_ROOT / "saves"
 LAST_SAVE_FILE: Path = SAVE_DIR / "last.txt"
 DEFAULT_ADD_DECK_DELAY: int = 300
 
-THANKS_FILE: Path = Path(__file__).resolve().parent / "configs" / "thanks.json"
+THANKS_FILE: Path = _APP_ROOT / "configs" / "thanks.json"
 """鸣谢配置文件"""
 
 
@@ -6154,10 +6157,10 @@ def setup() -> Surface:
 _CN_FONT_FILES: tuple[str, ...] = ("msyh.ttc", "msyhbd.ttc", "simhei.ttf", "simsun.ttc")
 """常见的中文字体文件名, 按优先级排列"""
 
-_CN_FONT_PATH: str | None = None
+_cn_font_path: str | None = None
 """解析到的中文字体路径"""
 
-_CN_FONT_RESOLVED = False
+_cn_font_resolved = False
 """是否已经尝试解析过中文字体"""
 
 
@@ -6171,24 +6174,24 @@ def _find_chinese_font() -> str | None:
     Returns:
         字体文件路径, 找不到时为 None
     """
-    global _CN_FONT_PATH, _CN_FONT_RESOLVED
-    if _CN_FONT_RESOLVED:
-        return _CN_FONT_PATH
-    _CN_FONT_RESOLVED = True
+    global _cn_font_path, _cn_font_resolved
+    if _cn_font_resolved:
+        return _cn_font_path
+    _cn_font_resolved = True
     windir = os.environ.get("WINDIR", r"C:\Windows")
     fonts_dir = Path(windir) / "Fonts"
     for name in _CN_FONT_FILES:
         candidate = fonts_dir / name
         if candidate.is_file():
-            _CN_FONT_PATH = str(candidate)
-            return _CN_FONT_PATH
+            _cn_font_path = str(candidate)
+            return _cn_font_path
     for query in ("microsoftyahei", "simhei", "simsun"):
         try:
             found = pygame.font.match_font(query)
         except (TypeError, OSError, ValueError):
             found = None
         if found:
-            _CN_FONT_PATH = found
+            _cn_font_path = found
             return found
     return None
 
@@ -6211,7 +6214,7 @@ def load_font(size: int) -> Font:
             pass
     return pygame.font.Font(None, size)
 
-_STAT_FONT_PATH: Path = Path(__file__).resolve().parent / "mods" / "kards" / "assets" / "font" / "Roboto-Black.ttf"
+_STAT_FONT_PATH: Path = _APP_ROOT / "mods" / "kards" / "assets" / "font" / "Roboto-Black.ttf"
 _STAT_FONT_CACHE: dict[int, Font] = {}
 
 
@@ -10920,7 +10923,7 @@ def main() -> None:
     screen = setup()
     logger.info("窗口创建完成: %.1f ms", (time.perf_counter() - start_time) * 1000)
 
-    assets = Path(__file__).resolve().parent / "mods" / "kards" / "assets"
+    assets = _APP_ROOT / "mods" / "kards" / "assets"
     loader = ImageLoader()
     button_size = 160
     button_gap = 24

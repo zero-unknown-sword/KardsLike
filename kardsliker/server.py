@@ -25,8 +25,9 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 from kl_s import analyze_s, load_standard
 import workspace
 
-HERE = Path(__file__).resolve().parent
-PROJECT_ROOT = HERE.parent
+_FROZEN = bool(getattr(sys, "frozen", False))
+HERE = Path(str(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent)))
+PROJECT_ROOT = HERE if _FROZEN else HERE.parent
 GAME_ROOT = PROJECT_ROOT / "kardslike"
 WEB_ROOT = HERE / "web"
 FORGE_ROOT = HERE / "forge" / "kards_diy_web"

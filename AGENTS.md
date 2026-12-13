@@ -100,9 +100,10 @@ wait_turn -> 读状态 -> send_action -> 直到 GAME_OVER
 - 最近提交：
 
 ```text
-550b3fb Implement front homeland hooks, discard flow, and passive cards
+e001566 Add big fish preset and workspace handoff
 eff8c37 Trigger front homeland discount only on use
 49a5920 Fix front homeland timing and adjacent aura
+550b3fb Implement front homeland hooks, discard flow, and passive cards
 ```
 
 ## 重要机制
@@ -111,7 +112,7 @@ eff8c37 Trigger front homeland discount only on use
 - `card_flows.py` 封装弃牌。
 - `suppress` 检查 `CardTag.UNINHIBITABLE`。
 - 弃牌事件为 `EventType.DISCARD`。
-- 转换事件为 `EventType.TRANSFORM`，`ground.transform_unit(unit, template, source=...)` 保留位置。
+- 转换事件为 `EventType.CONVERT`，`ground.convert_unit(unit, template, source=...)` 保留位置。
 - 卡牌实现不要直接依赖外部 API 运行；Decker 只用于离线取数。
 
 ## 继续时
