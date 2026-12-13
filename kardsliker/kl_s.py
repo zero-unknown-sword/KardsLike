@@ -26,11 +26,12 @@ S 方言以声明段组织，缩进决定层级：
 - 流程：``def 名字`` + 缩进字段，支持 ``for n:`` 循环块
 - 表达式：``== + - * /``、函数调用、``lambda:``、``SELF``
 
-``main.kls`` 是每个 mod 的语法支持库，``kards.kls`` 提供运行时内置操作。
-两者都用「标准」段登记名字，「卡牌」段登记字段的中文说明。
+``main.json`` 是每个 mod 的语法支持库，``kards.json`` 提供运行时内置操作；
+旧版 ``main.kls`` / ``main.s`` 仍然兼容。
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -1147,8 +1148,51 @@ def _default_standard() -> dict[str, Any]:
     }
 
 
+def _load_standard_json(path: Path) -> dict[str, Any] | None:
+    """读取 JSON 语法库。
+
+    Args:
+        path: main.json 或 kards.json
+
+    Returns:
+        fields / terms / sections，解析失败时为 None
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    fields: list[dict[str, Any]] = []
+    terms: list[dict[str, Any]] = []
+    sections: set[str] = set()
+    raw_fields = data.get("fields")
+    if isinstance(raw_fields, dict):
+        for key, label in raw_fields.items():
+            canonical = FIELD_ALIASES.get(str(key).lower(), str(key))
+            fields.append({"key": canonical, "label": str(label), "line": 0})
+    raw_terms = data.get("terms")
+    if isinstance(raw_terms, list):
+        for item in raw_terms:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name", "")).strip()
+            if not name:
+                continue
+            label = str(item.get("label", ""))
+            group = str(item.get("group", "")).strip() or _term_group(label)
+            terms.append({"name": name, "label": label, "group": group})
+    raw_sections = data.get("sections")
+    if isinstance(raw_sections, list):
+        for section in raw_sections:
+            canonical = SECTION_ALIASES.get(str(section))
+            if canonical is not None:
+                sections.add(canonical)
+    return {"fields": fields, "terms": terms, "sections": sections}
+
+
 def load_standard(root: Path | None) -> dict[str, Any]:
-    """读取工作区里的 main.kls 与 kards.kls，兼容旧 .s 文件。
+    """读取工作区里的 main.json 与 kards.json，兼容旧 .kls / .s。
 
     Args:
         root: 工作区根目录，None 时返回默认语法库
@@ -1162,24 +1206,39 @@ def load_standard(root: Path | None) -> dict[str, Any]:
     terms: list[dict[str, Any]] = []
     sections: set[str] = set()
     sources: list[str] = []
-    for primary, legacy in (("main.kls", "main.s"), ("kards.kls", "kards.s")):
-        path = root / primary
-        if not path.is_file():
-            path = root / legacy
-        if not path.is_file():
-            continue
-        try:
-            source = path.read_text(encoding="utf-8")
-        except OSError:
-            continue
-        result = analyze_s(source, mode="standard")
-        standard = result.get("standard", {})
-        for item in standard.get("fields", []):
-            if item["key"] not in {entry["key"] for entry in fields}:
-                fields.append(item)
-        terms.extend(standard.get("terms", []))
-        sections.update(standard.get("sections", []))
-        sources.append(path.name)
+    pairs = (
+        ("main.json", ("main.kls", "main.s")),
+        ("kards.json", ("kards.kls", "kards.s")),
+    )
+    for primary, legacy_names in pairs:
+        json_path = root / primary
+        if json_path.is_file():
+            standard = _load_standard_json(json_path)
+            if standard is not None:
+                for item in standard["fields"]:
+                    if item["key"] not in {entry["key"] for entry in fields}:
+                        fields.append(item)
+                terms.extend(standard["terms"])
+                sections.update(standard["sections"])
+                sources.append(primary)
+                continue
+        for legacy_name in legacy_names:
+            path = root / legacy_name
+            if not path.is_file():
+                continue
+            try:
+                source = path.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            result = analyze_s(source, mode="standard")
+            standard = result.get("standard", {})
+            for item in standard.get("fields", []):
+                if item["key"] not in {entry["key"] for entry in fields}:
+                    fields.append(item)
+            terms.extend(standard.get("terms", []))
+            sections.update(standard.get("sections", []))
+            sources.append(path.name)
+            break
     if not fields:
         fields = _default_standard()["fields"]
     if not terms:

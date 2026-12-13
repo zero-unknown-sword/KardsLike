@@ -25,41 +25,41 @@ STANDARD_FILES: dict[str, str] = {
   "dependencies": []
 }
 """,
-    "main.kls": """# main.kls —— KL 语法支持库（每个 mod 一份）
-# 标准段登记本文件提供的关键字，卡牌段登记卡牌字段的中文说明。
-
-标准
-    卡牌: "卡牌数据"
-    流程: "流程定义"
-
-卡牌
-    名称: "卡牌名称"
-    编号: "卡牌 ID（小写字母、数字、下划线）"
-    类型: "类型：infantry/tank/artillery/fighter/bomber/order/countermeasure"
-    国家: "国家：germany/britain/soviet/usa/japan 等"
-    稀有度: "稀有度：standard/limited/special/elite/none"
-    花费: "花费 CT"
-    行动花费: "行动花费 OC"
-    攻击: "攻击力 AT"
-    防御: "防御力 DF"
-    关键词: "关键词列表，例如 [guard, blitz]"
-    相关卡牌: "相关卡牌，显式声明，可为空列表"
-    卡图: "卡图文件名"
-    描述: "卡面描述"
-    流程列表: "流程名列表，例如 [a, b]"
+    "main.json": """{
+  "version": 1,
+  "sections": ["卡牌", "流程"],
+  "fields": {
+    "name": "卡牌名称",
+    "id": "卡牌 ID（小写字母、数字、下划线）",
+    "type": "类型：infantry/tank/artillery/fighter/bomber/order/countermeasure",
+    "country": "国家：germany/britain/soviet/usa/japan 等",
+    "rarity": "稀有度：standard/limited/special/elite/none",
+    "cost": "花费 CT",
+    "operation_cost": "行动花费 OC",
+    "at": "攻击力 AT",
+    "df": "防御力 DF",
+    "keywords": "关键词列表，例如 [guard, blitz]",
+    "related": "相关卡牌，显式声明，可为空列表",
+    "art": "卡图文件名",
+    "text": "卡面描述",
+    "procedures": "流程名列表，例如 [a, b]"
+  }
+}
 """,
-    "kards.kls": """# kards.kls —— kards 运行时提供的操作（供 KL 提示与高亮）
-
-标准
-    使用时: "触发器：卡牌被使用时"
-    部署: "触发器：单位部署时"
-    亡计: "触发器：单位死亡时"
-    使用的卡牌: "筛选器：使用的那张卡"
-    部署的单位: "筛选器：本次部署的单位"
-    亡计的单位: "筛选器：本次死亡的单位"
-    draw: "执行器：抽牌，例如 draw(敌方卡组)"
-    伤害: "执行器：造成伤害，例如 伤害(3, 敌方总部)"
-    SELF: "常量：这张卡自身"
+    "kards.json": """{
+  "version": 1,
+  "terms": [
+    { "name": "使用时", "group": "触发器", "label": "触发器：卡牌被使用时" },
+    { "name": "部署", "group": "触发器", "label": "触发器：单位部署时" },
+    { "name": "亡计", "group": "触发器", "label": "触发器：单位死亡时" },
+    { "name": "使用的卡牌", "group": "筛选器", "label": "筛选器：使用的那张卡" },
+    { "name": "部署的单位", "group": "筛选器", "label": "筛选器：本次部署的单位" },
+    { "name": "亡计的单位", "group": "筛选器", "label": "筛选器：本次死亡的单位" },
+    { "name": "draw", "group": "执行器", "label": "执行器：抽牌，例如 draw(敌方卡组)" },
+    { "name": "伤害", "group": "执行器", "label": "执行器：造成伤害，例如 伤害(3, 敌方总部)" },
+    { "name": "SELF", "group": "常量", "label": "常量：这张卡自身" }
+  ]
+}
 """,
     "code/__init__.py": '"""mod 代码入口"""\n',
     "code/cards/__init__.py": '"""卡牌包"""\n',
@@ -69,10 +69,10 @@ STANDARD_FILES: dict[str, str] = {
 """标准工作区应当存在的空文件及默认内容"""
 
 STANDARD_ALIASES: dict[str, tuple[str, ...]] = {
-    "main.kls": ("main.s",),
-    "kards.kls": ("kards.s",),
+    "main.json": ("main.kls", "main.s"),
+    "kards.json": ("kards.kls", "kards.s"),
 }
-"""旧扩展名兼容：存在这些文件时不再要求新的 .kls"""
+"""旧扩展名兼容：存在这些文件时不再要求新的 .json"""
 
 TEXT_SUFFIXES = {
     ".py",

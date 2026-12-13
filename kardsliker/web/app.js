@@ -398,7 +398,7 @@ function renderTabs() {
   add.className = `ws-tab ws-tab-add${state.activeTab === "creator" ? " active" : ""}`;
   add.textContent = "+ 新建卡牌";
   add.addEventListener("click", openCreator);
-  host.appendChild(add);
+  if (!state.openTabs.some((tab) => tab.path === "creator")) host.appendChild(add);
 }
 
 function activateTab(id) {
@@ -414,6 +414,10 @@ function activateTab(id) {
 }
 
 function closeTab(path) {
+  if (path === "creator") {
+    closeCreator();
+    return;
+  }
   const index = state.openTabs.findIndex((tab) => tab.path === path);
   if (index < 0) return;
   state.openTabs.splice(index, 1);
@@ -436,6 +440,7 @@ function closeTab(path) {
   $("file-editor").value = "";
   setJsonMode(false);
   $("btn-json-form").hidden = true;
+  $("btn-save-file").disabled = false;
   renderTabs();
 }
 
@@ -1524,6 +1529,9 @@ async function scaffold() {
 
 function openCreator() {
   if (!state.workspace) return;
+  if (!state.openTabs.some((tab) => tab.path === "creator")) {
+    state.openTabs.push({ path: "creator", title: "新建卡牌" });
+  }
   state.activeTab = "creator";
   $("ws-main").hidden = true;
   $("creator").hidden = false;
@@ -1541,16 +1549,18 @@ function openCreator() {
 
 function closeCreator() {
   $("creator").hidden = true;
+  const index = state.openTabs.findIndex((tab) => tab.path === "creator");
+  if (index >= 0) state.openTabs.splice(index, 1);
   if (state.activeTab === "creator") {
-    const last = state.openTabs[state.openTabs.length - 1];
-    if (last) {
-      activateTab(last.path);
+    state.activeTab = null;
+    const next = state.openTabs[Math.max(0, index - 1)];
+    if (next && state.workspace) {
+      activateTab(next.path);
       return;
     }
-    state.activeTab = null;
     $("ws-main").hidden = false;
-    renderTabs();
   }
+  renderTabs();
 }
 
 function formData() {

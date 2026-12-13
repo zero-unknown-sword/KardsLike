@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "sections": ["卡牌", "流程"],
+  "fields": {
+    "name": "卡牌名称",
+    "id": "卡牌 ID（小写字母、数字、下划线）",
+    "type": "类型：infantry/tank/artillery/fighter/bomber/order/countermeasure",
+    "country": "国家：germany/britain/soviet/usa/japan 等",
+    "rarity": "稀有度：standard/limited/special/elite/none",
+    "cost": "花费 CT",
+    "operation_cost": "行动花费 OC",
+    "at": "攻击力 AT",
+    "df": "防御力 DF",
+    "keywords": "关键词列表，例如 [guard, blitz]",
+    "related": "相关卡牌，显式声明，可为空列表",
+    "art": "卡图文件名",
+    "text": "卡面描述",
+    "procedures": "流程名列表，例如 [a, b]"
+  }
+}
